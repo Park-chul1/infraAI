@@ -8,7 +8,7 @@ InfraAI
 | 지금 필요한 것 | 위치 |
 |---|---|
 | 현재 담당자, 진행 상태, 실제 선후행 관계 | [전용 Jira 보드](https://hanyang-team-ldzgset2.atlassian.net/jira/software/projects/SEWR/boards/2) |
-| 지금 시작할 두 작업 | [협력업체 자료 인수 목록](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-4) · [공개 근거로 필드 사전 작성](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-5) |
+| 협력업체 자료를 받으면 확인할 항목 | [자료 인수표](docs/planning/source-register.md) · [필드 사전](docs/planning/field-dictionary.csv) · [매핑 초안](docs/planning/client-mapping.csv) · [구현 착수 판단표](docs/planning/scope-decision.md) |
 | 일정, 역할, 구현 경계, 착수·종료 조건 | [개발 계획](docs/development-plan.md) |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
 | PipeRepair·해외 제품·국내 공공서식, 89개 원본 열, 기능 요구사항 FR01~08 | [조사와 필드 근거](docs/research-handoff.md) |
@@ -16,4 +16,4 @@ InfraAI
 | 담당 에이전트가 받을 입력·작업 범위·검증 예시 | [작업 명세 16건](docs/work-items.json) · [Jira 키 대응표](docs/jira-index.md) |
 | 브랜치·인수·PR 작성 방식 | [에이전트 지침](AGENTS.md) · [PR 양식](.github/pull_request_template.md) |
 
-첫 납품 범위는 협력업체 한 곳의 실제 사업과 승인된 양식 한 벌이다. 자료 담당자는 자료 보유자와 접근 조건을 기록하고, 데이터 담당자는 공개 원본으로 필드 사전을 작성한다. 협력업체의 원자료와 수기 대조 결과를 확보하면 제품 책임자와 판독·검수 담당자가 [SEWR-8](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-8)에 구현 착수 여부를 기록한다.
+첫 납품 범위는 협력업체 한 곳의 실제 사업과 승인된 양식 한 벌이다. 자료가 들어오면 인수표에서 사용 허가·판본을 확인하고, 매핑 초안의 공개 서식 예시와 구분해 실제 셀 대응과 한 관로의 수기 기준 사례를 기록한다. 협력업체의 원자료와 수기 대조 결과를 확보하면 제품 책임자와 판독·검수 담당자가 [SEWR-8](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-8)에 구현 착수 여부를 기록한다.
