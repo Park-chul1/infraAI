@@ -1,0 +1,4 @@
+# Optional local RT-DETRv2 inference runtime. Install the PyTorch build
+# appropriate to the target CPU or CUDA environment.
+torch==2.10.0
+Pillow==12.3.0

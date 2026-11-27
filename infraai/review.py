@@ -228,6 +228,11 @@ def decide_candidate(state, payload):
             if set(changes) - allowed:
                 raise ValueError("invalid observation correction fields")
             attrs = {k: v for k, v in proposal.items() if k in allowed}
+            if proposal.get("code") == "REVIEW":
+                corrected = changes.get("code")
+                if not isinstance(corrected, str) or not corrected.strip() or corrected.strip().upper() == "REVIEW":
+                    raise ValueError("검토 영역의 실제 결함 코드를 입력해 수정 채택하세요.")
+                attrs["mapping_status"] = "reviewer_classified"
             observation_id = "candidate:" + key
             _save_observation(state, {**attrs, **changes, "evidence": row["evidence"],
                               "id": observation_id, "actor": actor, "run_id": row["run_id"]}, key)

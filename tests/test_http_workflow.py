@@ -114,6 +114,17 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["result"]["status"], "unchanged")
         self.assertEqual(json.loads(body)["revision"], revision)
 
+    def test_model_routes_are_project_scoped_and_require_local_origin(self):
+        status, body = self.request("GET", "/api/model")
+        self.assertEqual(status, 200)
+        self.assertFalse(json.loads(body)["available"])
+        route = "/api/projects/demo/runs/run-forward/media/media-demo/inference"
+        self.assertEqual(self.request("POST", route, {})[0], 415)
+        self.assertEqual(self.request("POST", route, {},
+                         {"Content-Type": "application/octet-stream", "Origin": "https://example.invalid"})[0], 403)
+        self.assertEqual(self.request("POST", route, {}, {"Content-Type": "application/octet-stream"})[0], 503)
+        self.assertEqual(self.request("GET", "/api/projects/demo/inference/missing")[0], 404)
+
     def test_mapping_preview_preserves_source_and_revision(self):
         base = "/api/projects/demo/actions/"
         revision = self.store.get("demo")["revision"]

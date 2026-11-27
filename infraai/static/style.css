@@ -789,3 +789,4 @@ dialog::backdrop {
   font-family: ui-monospace,monospace;
   font-size: .85rem;
 }
+.model-panel{padding:12px 15px;margin:10px 0}.model-panel .card-heading{margin-bottom:5px}.model-panel p{margin:3px 0;font-size:.83rem;overflow-wrap:anywhere}#inference-status{color:var(--ink)}#candidate-box{position:absolute;pointer-events:none;border:2px solid #ffcb65;box-shadow:0 0 0 1px #1a252c;background:#ffcb650e}
