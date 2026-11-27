@@ -55,29 +55,16 @@
 
 예시 원행은 13개, 점수가 있는 결함 행은 8개, 상태 행은 5개다. 숫자 결과 6개에서 불일치 0개다. 두 평균은 정확히 3이어서 .5 처리, 중간값 반올림, 불탐 본의 분모, 사업 전체 가중평균은 판정할 수 없다. 이 표에는 여러 맨홀 구간을 합산한 사업 총괄, 시설 기준거리의 영점, 사진·영상이 없다. 그 값이나 증거 참조는 미확인으로 남긴다.
 
-**재현**. 아래 코드를 저장소 루트에서 Python 3으로 실행하면 위 원행에서 계산을 반복한다. 기대값은 오른쪽 지면 값으로 고정했다. 검수자는 먼저 PDF 본문에서 거리·코드·점수와 병합된 등급 네 값을 독립적으로 읽어 위 표와 대조한다.
+### 2026.1 정부 예시와 함께 검산하기
 
-```python
-from collections import Counter
-from pathlib import Path
+같은 조사구간 평균이라도 대상과 적용판은 각각 다르다. 2026.1 개정전문 표 6.5(PDF 91쪽, 인쇄 83쪽)의 본 1~4는 구조 등급 2·4·4·1과 운영 등급 3·4·3·1이므로 두 평균은 모두 **2.75**다. 앞서 대조한 횡성군 첨부의 2017 규격 예시는 본 2개의 평균이 각각 **3.0**이다. 이 차이는 서로 다른 두 예시를 계산한 결과다. 동일 시설의 등급 변화 또는 두 판본의 효과를 비교하는 데이터로 쓰지 않는다. [2026.1 개정전문과 별첨](https://mcee.go.kr/home/web/policy_data/read.do?menuId=10260&seq=8574)
 
-text = Path("docs/planning/reference-case.md").read_text(encoding="utf-8")
-rows = [
-    [field.strip() for field in line.strip("|").split("|")]
-    for line in text.splitlines() if line.startswith(("| H1.", "| H2."))
-]
-assert len({r[0] for r in rows}) == len(rows) == 13
-assert Counter(r[2] for r in rows) == {"상태": 5, "구조": 5, "운영": 3}
-assert [r[3] for r in rows if r[1] == "-5.0"] == ["IE", "JD", "JE"]
-assert all(r[5] == "—" for r in rows if r[2] == "상태")
-printed_scores = {(1, "구조"): 16, (1, "운영"): 28, (2, "구조"): 40, (2, "운영"): 28}
-for (unit, kind), expected in printed_scores.items():
-    scores = [int(r[5]) for r in rows if r[0][1] == str(unit) and r[2] == kind]
-    assert max(scores) == expected, (unit, kind, scores)
-printed_grades = {"구조": [2, 4], "운영": [3, 3]}
-for kind, grades in printed_grades.items():
-    assert sum(grades) / len(grades) == 3.0, kind
-print("공개 예시 13행 대조. 점수 4개, 조사구간 평균등급 2개 일치.")
+[숫자 예시 파일](fixtures/public-score-examples.json)은 두 공개 표의 점수와 지면 기대값을 판본별로 분리한다. 각 `score_groups`의 내부 배열은 같은 결함에 귀속된 점수 항목이다. 2026.1 본 1의 1.2 m에서는 구조적 균열 4점과 그 균열의 침입수 가점 10점을 더한 14점을 다른 구조적 균열 12점과 비교한다. 같은 위치의 운영적 침입수 28점은 운영 항목에서 비교한다. 본 4의 운영 점수란에 인쇄된 0은 이 예시 지면의 값이다. 미촬영, 누락, 입력 전을 0으로 변환하는 규칙은 별도로 두지 않았다.
+
+아래 명령은 네트워크 없이 원행 수·예외·점수·조사구간 평균을 검사한다. 최신 표는 표 6.3·6.4(PDF 89~90쪽)의 등급 경계도 재현하고, 횡성 표는 지면의 등급을 입력으로 사용한다. 원본 파일이 있으면 실행할 때 `--manual-pdf <개정전문.pdf> --tender-pdf <횡성군첨부3.pdf>`를 덧붙여 SHA-256도 확인할 수 있다. 해시 일치는 같은 파일 판본이라는 증거다. 점수 전사는 표 위치에서 다시 읽어 대조할 수 있다. [오프라인 검산기](fixtures/check_public_scores.py)
+
+```sh
+python3 docs/planning/fixtures/check_public_scores.py
 ```
 
 ## 3. 공개 예시에 없는 조건의 합성 검산
