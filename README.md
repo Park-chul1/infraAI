@@ -9,6 +9,7 @@ InfraAI
 |---|---|
 | 현재 담당자, 진행 상태, 실제 선후행 관계 | [전용 Jira 보드](https://hanyang-team-ldzgset2.atlassian.net/jira/software/projects/SEWR/boards/2) |
 | 협력업체 자료를 받으면 확인할 항목 | [자료 인수표](docs/planning/source-register.md) · [필드 사전](docs/planning/field-dictionary.csv) · [매핑 초안](docs/planning/client-mapping.csv) · [구현 착수 판단표](docs/planning/scope-decision.md) |
+| 공개 자료로 바로 검산하는 항목 | [정부 판본별 기준](docs/planning/public-reference-profile.md) · [국내 발주 5건](docs/planning/public-evidence.md) · [지방정부 조사 DB 실측](docs/planning/public-inspection-dataset.md) · [점수 검산](docs/planning/reference-case.md) |
 | 일정, 역할, 구현 경계, 착수·종료 조건 | [개발 계획](docs/development-plan.md) |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
 | PipeRepair·해외 제품·국내 공공서식, 89개 원본 열, 기능 요구사항 FR01~08 | [조사와 필드 근거](docs/research-handoff.md) |
