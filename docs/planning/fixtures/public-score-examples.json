@@ -1,0 +1,51 @@
+{
+  "manual_202601": {
+    "source_url": "https://www.mcee.go.kr/home/file/readDownloadFile.do?fileId=316110&fileSeq=1",
+    "sha256": "c1ef8aed2e88d9f57b166861f124fb6603a1e3a66d6bda477b9a36c9a1a9ae45",
+    "origin": "2026.1 정부 매뉴얼의 공개 기입 예시를 숫자로 전사",
+    "locator": "표 6.5, PDF 91쪽(인쇄 83쪽). 등급 경계는 표 6.3·6.4, PDF 89~90쪽.",
+    "grade_minimum_scores": [0, 10, 20, 40, 70],
+    "segments": [
+      {
+        "number": 1,
+        "structure": {"score_groups": [[4, 10], [12]], "printed_score": 14, "printed_grade": 2},
+        "operation": {"score_groups": [[28], [3]], "printed_score": 28, "printed_grade": 3}
+      },
+      {
+        "number": 2,
+        "structure": {"score_groups": [[30], [12], [40]], "printed_score": 40, "printed_grade": 4},
+        "operation": {"score_groups": [[3], [50], [3], [15]], "printed_score": 50, "printed_grade": 4}
+      },
+      {
+        "number": 3,
+        "structure": {"score_groups": [[40], [10], [4, 10]], "printed_score": 40, "printed_grade": 4},
+        "operation": {"score_groups": [[28]], "printed_score": 28, "printed_grade": 3}
+      },
+      {
+        "number": 4,
+        "structure": {"score_groups": [[3]], "printed_score": 3, "printed_grade": 1},
+        "operation": {"score_groups": [], "printed_score": 0, "printed_grade": 1}
+      }
+    ],
+    "printed_section_grades": {"structure": "2.75", "operation": "2.75"}
+  },
+  "hoengseong_kcs2017": {
+    "source_url": "https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=R26BK01784731&bidPbancOrd=000&fileSeq=3&fileType=&prcmBsneSeCd=05",
+    "sha256": "c2608f66cbc1534e3677482a703d4adf6f443d5352e0010c874ec39add9aa254",
+    "origin": "횡성군 2026년 공고 첨부 KCS 61 20 40:2017 공개 기입 예시를 숫자로 전사",
+    "locator": "표 8.3-2, PDF 25쪽(인쇄 19쪽)",
+    "segments": [
+      {
+        "number": 1,
+        "structure": {"score_groups": [[5], [16]], "printed_score": 16, "printed_grade": 2},
+        "operation": {"score_groups": [[28], [3]], "printed_score": 28, "printed_grade": 3}
+      },
+      {
+        "number": 2,
+        "structure": {"score_groups": [[40], [10], [5]], "printed_score": 40, "printed_grade": 4},
+        "operation": {"score_groups": [[28]], "printed_score": 28, "printed_grade": 3}
+      }
+    ],
+    "printed_section_grades": {"structure": "3.0", "operation": "3.0"}
+  }
+}
