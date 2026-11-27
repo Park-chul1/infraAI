@@ -1,0 +1,147 @@
+"""Loopback-only HTTP API and browser workbench."""
+
+import json
+import logging
+import mimetypes
+import re
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run
+from .csv_intake import import_csv_packet
+from .exports import export_release, summarize_release
+from .intake import import_packet, register_run
+from .review import ACTIONS as REVIEW_ACTIONS
+from .store import ConflictError
+
+STATIC = Path(__file__).with_name("static")
+ACTIONS = {
+    **REVIEW_ACTIONS,
+    "import_packet": import_packet,
+    "import_csv_packet": import_csv_packet,
+    "register_run": register_run,
+    "save_asset": save_asset,
+    "save_run": save_run,
+    "save_mapping": save_mapping,
+    "map_source_row": map_source_row,
+}
+MAX_REQUEST = 8 * 1024 * 1024
+
+
+class Workbench(BaseHTTPRequestHandler):
+    def log_message(self, format, *args):
+        logging.debug(format, *args)
+
+    def _reply(self, status, data, content_type, attachment=False, extra=None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy", "default-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
+        if attachment:
+            self.send_header("Content-Disposition", 'attachment; filename="infraai-release.zip"')
+        for key, value in (extra or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def _json(self, result, status=200):
+        self._reply(status, json.dumps(result, ensure_ascii=False, allow_nan=False).encode(), "application/json; charset=utf-8")
+
+    def _body(self):
+        if self.headers.get_content_type() != "application/json":
+            raise ValueError("application/json required")
+        size = int(self.headers.get("Content-Length", "-1"))
+        if not 0 <= size <= MAX_REQUEST:
+            raise ValueError("request size out of range")
+        body = json.loads(self.rfile.read(size), parse_constant=self._invalid_number)
+        if not isinstance(body, dict):
+            raise ValueError("JSON object required")
+        return body
+
+    @staticmethod
+    def _invalid_number(token):
+        raise ValueError("invalid JSON number")
+
+    def _video(self):
+        data = (STATIC / "demo-video.webm").read_bytes()
+        header = self.headers.get("Range")
+        if not header:
+            return self._reply(200, data, "video/webm", extra={"Accept-Ranges": "bytes"})
+        match = re.fullmatch(r"bytes=(\d*)-(\d*)", header)
+        if match and any(match.groups()):
+            left, right = match.groups()
+            start = int(left) if left else max(0, len(data) - int(right))
+            end = min(int(right), len(data)-1) if left and right else len(data)-1
+            if 0 <= start <= end < len(data):
+                return self._reply(206, data[start:end+1], "video/webm", extra={
+                    "Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{len(data)}"})
+        self._reply(416, b"", "video/webm", extra={"Content-Range": f"bytes */{len(data)}"})
+
+    def _dispatch(self):
+        host = self.headers.get("Host", "")
+        allowed = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
+        if host not in allowed or (self.command == "POST" and self.headers.get("Origin") not in (None, "http://"+host)):
+            return self._json({"error": "local origin required"}, 403)
+        path = urlsplit(self.path).path
+        parts = [unquote(part) for part in path.strip("/").split("/")]
+        if self.command == "POST":
+            body = self._body()
+            if parts == ["api", "projects"]:
+                return self._json(self.server.store.create(body["id"]), 201)
+            if len(parts) == 5 and parts[:2] == ["api", "projects"] and parts[3] == "actions":
+                handler = ACTIONS[parts[4]]
+                revision = body["expected_revision"]
+                payload = body["payload"]
+                if type(revision) is not int or not isinstance(payload, dict):
+                    raise ValueError("expected_revision and payload required")
+                return self._json(self.server.store.mutate(parts[2], revision, lambda state: handler(state, payload)))
+        elif path == "/demo-video.webm":
+            return self._video()
+        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/app.js",
+                      "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js"):
+            name = {"/": "index.html", "/intake": "intake.html"}.get(path, parts[-1])
+            return self._reply(200, (STATIC / name).read_bytes(), mimetypes.guess_type(name)[0]+"; charset=utf-8")
+        elif len(parts) >= 3 and parts[:2] == ["api", "projects"]:
+            project = self.server.store.get(parts[2])
+            if len(parts) == 3:
+                return self._json(project)
+            if len(parts) == 6 and parts[3] == "releases":
+                if parts[5] == "export":
+                    return self._reply(200, export_release(project["state"], parts[4]), "application/zip", attachment=True)
+                if parts[5] == "summary":
+                    return self._json(summarize_release(project["state"], parts[4]))
+            if len(parts) == 6 and parts[3] == "assets":
+                if parts[5] == "summary":
+                    return self._json(asset_summary(project["state"], parts[4]))
+                if parts[5] == "coverage":
+                    return self._json(coverage(project["state"], parts[4]))
+        return self._json({"error": "경로를 찾을 수 없습니다."}, 404)
+
+    def _handle(self):
+        try:
+            self._dispatch()
+        except ConflictError as error:
+            self._json({"error": str(error)}, HTTPStatus.CONFLICT)
+        except KeyError as error:
+            self._json({"error": f"Unknown or missing key: {error}"}, HTTPStatus.NOT_FOUND)
+        except (TypeError, ValueError, OverflowError, UnicodeError) as error:
+            self._json({"error": str(error)}, HTTPStatus.BAD_REQUEST)
+        except (ConnectionResetError, BrokenPipeError):
+            return
+        except Exception:
+            logging.exception("Workbench request failed")
+            self._json({"error": "Internal server error"}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    do_GET = do_HEAD = do_POST = _handle
+
+
+def make_server(store, port):
+    server = ThreadingHTTPServer(("127.0.0.1", port), Workbench)
+    server.store = store
+    return server

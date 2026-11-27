@@ -1,0 +1,27 @@
+{
+  "case_id": "synthetic-paired-01",
+  "inspection_id": "synthetic-inspection-01",
+  "source_kind": "synthetic",
+  "reference_reviewer_id": "qa",
+  "readable_m": 80,
+  "unreadable_m": 10,
+  "unfilmed_m": 10,
+  "reference_groups": ["G1", "G2", "G3"],
+  "manual": {
+    "operator_id": "reader-A", "elapsed_seconds": 600, "returns": 0, "reworks": 0,
+    "findings": [
+      {"observation_id": "M1", "group_id": "G1", "origin": "manual", "evidence_check": "ok", "grade_check": "match"},
+      {"observation_id": "M2", "group_id": "G2", "origin": "manual", "evidence_check": "unchecked", "grade_check": "unchecked"}
+    ]
+  },
+  "assisted": {
+    "operator_id": "reader-B", "elapsed_seconds": 480, "returns": 1, "reworks": 1,
+    "candidate_groups": ["G1", "G2", "F1"], "rejected_groups": ["F1"],
+    "findings": [
+      {"observation_id": "A1", "group_id": "G1", "origin": "candidate", "evidence_check": "ok", "grade_check": "match"},
+      {"observation_id": "A2", "group_id": "G1", "origin": "candidate", "evidence_check": "ok", "grade_check": "match"},
+      {"observation_id": "A3", "group_id": "G2", "origin": "candidate", "evidence_check": "wrong_parent", "grade_check": "different"},
+      {"observation_id": "A4", "group_id": "G3", "origin": "manual", "evidence_check": "ok", "grade_check": "match"}
+    ]
+  }
+}
