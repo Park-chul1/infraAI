@@ -91,6 +91,23 @@ class Workbench(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         parts = [unquote(part) for part in path.strip("/").split("/")]
         if self.command == "POST":
+            if (len(parts) == 8 and parts[:2] == ["api", "projects"]
+                    and parts[3] == "runs" and parts[5] == "media" and parts[7] == "inference"):
+                if self.headers.get_content_type() != "application/octet-stream":
+                    return self._json({"error": "영상 바이너리 파일을 전송하세요."}, 415)
+                jobs = self.server.model_jobs
+                if jobs is None:
+                    return self._json({"error": "추론 모델이 구성되지 않았습니다."}, 503)
+                size = int(self.headers.get("Content-Length", "-1"))
+                if size <= 0:
+                    return self._json({"error": "영상 파일 길이가 필요합니다."}, 400)
+                info = jobs.info()
+                if not info["available"]:
+                    return self._json({"error": info["reason"]}, 503)
+                if size > info["max_upload_bytes"]:
+                    return self._json({"error": "분석할 영상이 업로드 상한을 넘었습니다."}, 413)
+                job = jobs.submit(parts[2], parts[4], parts[6], self.rfile, size)
+                return self._json(job, 202)
             body = self._body()
             if parts == ["api", "projects"]:
                 return self._json(self.server.store.create(body["id"]), 201)
@@ -101,6 +118,17 @@ class Workbench(BaseHTTPRequestHandler):
                 if type(revision) is not int or not isinstance(payload, dict):
                     raise ValueError("expected_revision and payload required")
                 return self._json(self.server.store.mutate(parts[2], revision, lambda state: handler(state, payload)))
+        elif path == "/api/model":
+            jobs = self.server.model_jobs
+            info = jobs.info() if jobs is not None else {
+                "available": False, "reason": "추론 모델이 구성되지 않았습니다.",
+                "model_version": None, "sample_fps": None, "threshold": None,
+            }
+            return self._json(info)
+        elif len(parts) == 5 and parts[:2] == ["api", "projects"] and parts[3] == "inference":
+            if self.server.model_jobs is None:
+                return self._json({"error": "추론 작업을 찾을 수 없습니다."}, 404)
+            return self._json(self.server.model_jobs.get(parts[2], parts[4]))
         elif path == "/demo-video.webm":
             return self._video()
         elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/app.js",
@@ -141,7 +169,8 @@ class Workbench(BaseHTTPRequestHandler):
     do_GET = do_HEAD = do_POST = _handle
 
 
-def make_server(store, port):
+def make_server(store, port, model_jobs=None):
     server = ThreadingHTTPServer(("127.0.0.1", port), Workbench)
     server.store = store
+    server.model_jobs = model_jobs
     return server

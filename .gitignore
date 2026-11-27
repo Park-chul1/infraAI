@@ -23,3 +23,9 @@ __pycache__/
 *.sqlite3-shm
 *.webm
 !infraai/static/demo-video.webm
+
+# Local model artifacts
+*.pth
+*.safetensors
+*.onnx
+.venv-model/

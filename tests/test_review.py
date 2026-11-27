@@ -45,6 +45,22 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.s["observations"]["o"]["revision"], 2)
         self.assertEqual(self.s["review_history"][-1]["before"], first)
 
+    def test_unclassified_model_box_requires_a_human_code(self):
+        candidate = {**self.c, "proposal": {"code": "REVIEW", "score": 0.7,
+                     "bbox": [0.1, 0.2, 0.3, 0.4], "mapping_status": "pending"}}
+        save_candidate(self.s, candidate)
+        for action, changes in [("adopt", {}), ("modify", {"code": "review"})]:
+            with self.assertRaises(ValueError):
+                decide_candidate(self.s, {"id": "c", "actor": "reader", "decision": action,
+                                          "changes": changes})
+        self.assertEqual(self.s["observations"], {})
+        decide_candidate(self.s, {"id": "c", "actor": "reader", "decision": "modify",
+                                  "changes": {"code": "CL"}})
+        observation = self.s["observations"]["candidate:c"]
+        self.assertEqual(observation["code"], "CL")
+        self.assertEqual(observation["mapping_status"], "reviewer_classified")
+        self.assertEqual(self.s["candidates"]["c"]["proposal"]["code"], "REVIEW")
+
     def test_invalid_locators(self):
         for patch in [{"media_id": "foreign"}, {"frame": 25}, {"time_ms": 1000}, {"time_ms": 1001}, {"time_ms": 999, "frame": 10}, {"time_ms": float("nan")},
                       {"export_allowed": 1}, {"photo_data_url": "data:image/png;base64,aW52YWxpZA=="}]:

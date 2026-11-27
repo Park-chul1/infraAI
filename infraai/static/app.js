@@ -5,6 +5,10 @@ const projectId = new URLSearchParams(window.location.search).get("project") || 
 const endpoint = "/api/projects/" + encodeURIComponent(projectId);
 const video = el("video");
 const localFiles = new Map();
+const inferenceJobs = new Map();
+let model = null;
+let modelLoading = false;
+let boxedCandidate = null;
 const labels = {
   forward: "순주행", reverse: "역주행", unknown: "미상", submitted: "검수 대기",
   approved: "승인", conditional: "조건부 승인", conditionally_approved: "조건부 승인",
@@ -28,6 +32,8 @@ const has = (object, key) => Object.prototype.hasOwnProperty.call(object || {}, 
 const run = () => has(state.runs, runId) ? state.runs[runId] : null;
 const media = () => run()?.media?.find(m => m.id === mediaId);
 const bindingKey = () => JSON.stringify([projectId, runId, mediaId]);
+const isDemoMedia = () => projectId === "demo" && runId === "run-forward" &&
+  media()?.id === "media-demo" && media()?.filename === "demo-video.webm";
 const numberOrNull = value => value === "" || value == null ? null :
   (Number.isFinite(Number(value)) ? Number(value) : null);
 const trim = id => el(id).value.trim();
@@ -101,6 +107,10 @@ async function jsonRequest(url, init) {
   return data;
 }
 function updateProject(data) {
+  if (revision !== null && data.revision < revision) return;
+  if (editing && !saving && JSON.stringify(state.observations?.[editing]) !== JSON.stringify(data.state.observations?.[editing])) {
+    staleDraft = true;
+  }
   revision = data.revision; state = data.state;
   el("connection").textContent = "연결됨 · r" + revision;
   el("project-name").textContent = projectId;
@@ -140,8 +150,7 @@ function bindVideo(force = false) {
   videoKey = key;
   intervalStart = null; liveFrameTime = null;
   const local = localFiles.get(key);
-  const bundled = projectId === "demo" && runId === "run-forward" &&
-    part?.id === "media-demo" && part?.filename === "demo-video.webm";
+  const bundled = isDemoMedia();
   const src = local?.url || (bundled ? "/demo-video.webm" : "");
   video.pause(); video.removeAttribute("src");
   if (src) video.src = src;
@@ -154,7 +163,8 @@ function bindVideo(force = false) {
   if (el("allow-photo").disabled) el("allow-photo").checked = false;
   el("allow-photo").parentElement.title = el("allow-photo").disabled ? "이 자료에는 사진 반출 허용이 등록되지 않았습니다." : "";
   if (!src && pendingSeek?.key === key) notice("이 장면을 열려면 등록된 원본 파일을 연결하세요.");
-  renderTransport(); renderInterval();
+  renderTransport(); renderInterval(); renderInference();
+  resumeSavedInference(key);
 }
 async function bindLocalFile(file) {
   if (!file) return;
@@ -168,22 +178,168 @@ async function bindLocalFile(file) {
     if (!window.infraaiDigestFile) throw Error("파일 검증 도구를 불러오지 못했습니다. 페이지를 다시 여세요.");
     notice("원본 파일의 SHA-256을 확인하고 있습니다.");
     const hash = await window.infraaiDigestFile(file);
+    if (key !== bindingKey() || selection !== fileSelection) return;
     if (hash.toLowerCase() !== String(part.sha256).toLowerCase()) throw Error("등록된 원본과 SHA-256이 일치하지 않습니다.");
   } else if (last && last !== fingerprint) {
     throw Error("이 브라우저에 연결했던 파일과 크기 또는 수정시각이 다릅니다. 기존 파일을 확인하세요.");
   }
   if (key !== bindingKey() || selection !== fileSelection) return;
   const old = localFiles.get(key);
-  localFiles.set(key,{url:URL.createObjectURL(file)});
+  localFiles.set(key,{url:URL.createObjectURL(file), file, verified:Boolean(part.sha256)});
   localStorageSafe("set","infraai.binding."+key,fingerprint);
   bindVideo(true);
   if (old) URL.revokeObjectURL(old.url);
-  notice(part.sha256 ? "해시가 일치하는 원본을 연결했습니다." : "로컬 파일을 연결했습니다. 이 자료에는 등록된 해시가 없습니다.");
+  notice(part.sha256 ? "해시가 일치하는 원본을 연결했습니다." : "수동 판독용 파일을 연결했습니다. 모델 분석은 사업·자료 등록에서 SHA-256과 함께 등록한 영상에 사용할 수 있습니다.");
 }
 function localStorageSafe(actionName,key,value) {
   try { if (actionName === "get") return localStorage.getItem(key); localStorage.setItem(key,value); }
   catch { /* The workbench also operates without persistent browser storage. */ }
   return null;
+}
+async function loadModel() {
+  if (modelLoading) return;
+  modelLoading = true;
+  renderInference();
+  try {
+    model = await jsonRequest("/api/model");
+  } catch (error) {
+    model = {available:false, reason:error.message};
+  } finally {
+    modelLoading = false;
+    renderInference();
+    resumeSavedInference(bindingKey());
+  }
+}
+function inferenceSourceIssue() {
+  const part = media(), local = localFiles.get(bindingKey());
+  if (!part) return "분석할 주행과 영상을 선택하세요.";
+  if (!part.sha256) return "등록된 SHA-256이 없습니다. 사업·자료 등록에서 원본 영상을 새 주행에 등록하세요.";
+  if (!isDemoMedia() && !local?.verified) return "로컬 영상 연결에서 등록한 원본 파일을 다시 선택하세요.";
+  const bytes = local?.file?.size ?? part.size_bytes;
+  if (model?.max_upload_bytes && bytes > model.max_upload_bytes) {
+    return "영상이 서버의 전송 한도("+Math.floor(model.max_upload_bytes/1048576)+" MiB)를 초과합니다.";
+  }
+  return "";
+}
+function renderInference() {
+  const key = bindingKey(), job = inferenceJobs.get(key);
+  const control = el("analyze"), status = el("inference-status");
+  el("model-info").textContent = !model ? "모델 연결 중" : model.available ? [
+    model.display_name || model.label, model.model_version, Number.isFinite(model.threshold) && "검출 임계값 "+model.threshold,
+    model.sample_fps === 0 ? "모든 프레임 분석" : Number.isFinite(model.sample_fps) && "초당 "+model.sample_fps+"프레임 분석"
+  ].filter(Boolean).join(" · ") : "모델 사용 불가";
+  control.disabled = false;
+  if (job) {
+    control.textContent = "분석 중";
+    control.disabled = true;
+    const frames = job.frames_processed || 0, count = job.candidate_count || 0;
+    if (job.connectionError) {
+      status.textContent = "작업 상태를 확인할 수 없습니다. "+job.connectionError;
+      control.textContent = "상태 다시 확인"; control.disabled = false;
+    } else if (job.status === "sending") status.textContent = "선택한 원본 영상을 분석 서버에 전송하고 있습니다.";
+    else if (job.status === "queued") status.textContent = "분석 대기 중";
+    else if (job.status === "running") status.textContent = "분석 중 · 처리한 프레임 "+frames+"개";
+    else if (job.status === "failed") {
+      status.textContent = "분석 실패 · "+(job.error || "서버 응답을 확인하세요.");
+      control.textContent = "다시 분석"; control.disabled = !model?.available || Boolean(inferenceSourceIssue());
+    } else if (["empty","completed"].includes(job.status)) {
+      control.textContent = "분석 완료";
+      status.textContent = count ? "분석 완료 · "+frames+"프레임 · 후보 "+count+"건. 후보의 원본 장면을 확인해 판단하세요." :
+        "분석 완료 · "+frames+"프레임 · 후보 0건. 전체 영상의 판독과 검토 구간 기록이 필요합니다.";
+    }
+    return;
+  }
+  if (!model?.available) {
+    control.textContent = "모델 다시 확인";
+    control.disabled = !model || modelLoading;
+    status.textContent = model?.reason || (modelLoading ? "연결 상태 확인 중" : "모델 상태를 확인하세요.");
+    return;
+  }
+  const issue = inferenceSourceIssue();
+  control.textContent = "이 영상 분석"; control.disabled = Boolean(issue);
+  status.textContent = issue || "분석을 누르면 이 원본 영상을 현재 서버로 전송합니다. 생성된 후보는 미검토 상태로 저장됩니다.";
+}
+function jobStorageKey(key) {
+  return "infraai.inference."+JSON.stringify([key,model?.model_version,model?.threshold,model?.sample_fps]);
+}
+function resumeSavedInference(key) {
+  if (!model?.available || !media() || inferenceJobs.has(key)) return;
+  const saved = values(state.model_jobs).find(row =>
+    row.run_id === runId && row.media_id === mediaId &&
+    row.media_sha256 === media().sha256 && row.checkpoint_sha256 === model.checkpoint_sha256 &&
+    row.model_version === model.model_version && row.sample_fps === model.sample_fps &&
+    row.threshold === model.threshold && ["completed", "empty", "failed"].includes(row.status));
+  if (saved) {
+    inferenceJobs.set(key, {...saved});
+    renderInference();
+    return;
+  }
+  let id;
+  try { id = sessionStorage.getItem(jobStorageKey(key)); } catch { return; }
+  if (!id) return;
+  const job = {id,status:"queued"};
+  inferenceJobs.set(key,job);
+  renderInference();
+  void pollInference(key,job);
+}
+async function pollInference(key, job) {
+  if (job.polling) return;
+  job.polling = true;
+  job.connectionError = "";
+  try {
+    for (;;) {
+      const result = await jsonRequest(endpoint+"/inference/"+encodeURIComponent(job.id));
+      if (result.id !== job.id || !["queued","running","empty","completed","failed"].includes(result.status)) {
+        throw Error("서버의 분석 작업 상태를 읽을 수 없습니다.");
+      }
+      Object.assign(job,result);
+      if (bindingKey() === key) renderInference();
+      if (job.status === "failed") break;
+      if (job.status === "completed" || job.status === "empty") {
+        updateProject(await jsonRequest(endpoint));
+        if (bindingKey() === key && job.candidate_count) setLedger("candidates");
+        break;
+      }
+      await new Promise(done => window.setTimeout(done,1200));
+    }
+  } catch (error) {
+    if (error.status === 404) {
+      job.status = "failed"; job.error = "서버에서 이전 작업을 찾을 수 없습니다.";
+    } else job.connectionError = error.message;
+  } finally {
+    job.polling = false;
+    if (bindingKey() === key) renderInference();
+  }
+}
+async function startInference() {
+  const key = bindingKey();
+  const previous = inferenceJobs.get(key);
+  if (previous?.connectionError) return pollInference(key,previous);
+  if (previous && previous.status !== "failed") return;
+  if (!model?.available) return loadModel();
+  const issue = inferenceSourceIssue();
+  if (issue) throw Error(issue);
+  const path = endpoint+"/runs/"+encodeURIComponent(runId)+"/media/"+encodeURIComponent(mediaId)+"/inference";
+  const local = localFiles.get(key);
+  const job = {status:"sending"};
+  inferenceJobs.set(key,job); renderInference();
+  try {
+    let body = local?.file;
+    if (!body && isDemoMedia()) {
+      const response = await fetch("/demo-video.webm");
+      if (!response.ok) throw Error("합성 예시 영상을 열 수 없습니다.");
+      body = await response.blob();
+    }
+    if (!body) throw Error("원본 영상을 다시 연결하세요.");
+    const created = await jsonRequest(path,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body});
+    if (!created.id) throw Error("서버가 분석 작업 ID를 반환하지 않았습니다.");
+    job.id = created.id; job.status = "queued";
+    try { sessionStorage.setItem(jobStorageKey(key),job.id); } catch { /* Optional resume after refresh. */ }
+    await pollInference(key,job);
+  } catch (error) {
+    job.status = "failed"; job.error = error.message;
+    if (bindingKey() === key) renderInference();
+  }
 }
 function renderTransport() {
   const now = Math.round(video.currentTime * 1000) || 0;
@@ -192,6 +348,7 @@ function renderTransport() {
   el("frame").textContent = fps && video.readyState >= 2 ?
     "F "+frameIndex(fps)+" · "+fps+" fps" : "프레임률 미확인";
   el("prev-frame").disabled = el("next-frame").disabled = !fps || video.readyState < 2;
+  renderCandidateBox();
 }
 function frameIndex(fps) {
   const seconds=liveFrameTime ?? video.currentTime;
@@ -213,6 +370,7 @@ function jump(ref) {
   pendingSeek = {key:bindingKey(),ms:ref.time_ms};
   bindVideo();
   applySeek();
+  renderCandidateBox();
 }
 function applySeek() {
   if (!pendingSeek || pendingSeek.key!==bindingKey() || video.readyState<1) return;
@@ -314,9 +472,43 @@ function setLedger(name) {
   for(const b of document.querySelectorAll("[data-ledger]")) b.setAttribute("aria-pressed",String(b.dataset.ledger===name));
   renderLedger();
 }
+function proposalBox(candidate) {
+  const box = candidate?.proposal?.bbox;
+  return Array.isArray(box) && box.length === 4 && box.every(n => Number.isFinite(n) && n >= 0 && n <= 1) &&
+    box[2] > box[0] && box[3] > box[1] ? box : null;
+}
+function candidateEvidence(candidate) {
+  return candidate?.evidence?.find(e => e.media_id === mediaId);
+}
+function renderCandidateBox() {
+  const overlay = el("candidate-box");
+  overlay.hidden = true;
+  const ref = candidateEvidence(boxedCandidate), box = proposalBox(boxedCandidate);
+  if (!ref || !box || boxedCandidate.run_id !== runId || ref.media_id !== mediaId ||
+      !video.paused || video.seeking || !video.videoWidth || !video.videoHeight || video.readyState < 2 ||
+      Math.abs(video.currentTime-ref.time_ms/1000) > 0.01) return;
+  const scale = Math.min(video.clientWidth/video.videoWidth, video.clientHeight/video.videoHeight);
+  if (!scale) return;
+  const width = video.videoWidth*scale, height = video.videoHeight*scale;
+  overlay.style.left = ((video.clientWidth-width)/2+box[0]*width)+"px";
+  overlay.style.top = ((video.clientHeight-height)/2+box[1]*height)+"px";
+  overlay.style.width = ((box[2]-box[0])*width)+"px";
+  overlay.style.height = ((box[3]-box[1])*height)+"px";
+  overlay.hidden = false;
+}
+function candidateDescription(c) {
+  const p = c.proposal || {}, box = proposalBox(c);
+  const ref = candidateEvidence(c);
+  const source = c.model_version === "synthetic-fixture-1" ? "미리 입력한 합성 예시" : c.model_version;
+  const detail = [source, Number.isFinite(p.score) && "검출 점수 "+p.score.toFixed(3),
+    box && "정규화 범위 (좌·상·우·하) "+box.map(n=>n.toFixed(3)).join(", "),
+    ref && ref.media_id+" "+time(ref.time_ms),
+    named(c.decision || c.status || "pending")];
+  return detail.filter(Boolean).join(" · ");
+}
 function renderLedger() {
   const observations=values(state.observations).filter(o=>o.run_id===runId);
-  const candidates=values(state.candidates).filter(c=>c.run_id===runId);
+  const candidates=values(state.candidates).filter(c=>c.run_id===runId && c.evidence?.some(e=>e.media_id===mediaId));
   el("obs-count").textContent=String(observations.length); el("cand-count").textContent=String(candidates.length);
   const list=el("ledger-content"); list.replaceChildren();
   if(selectedLedger==="observations") {
@@ -329,17 +521,26 @@ function renderLedger() {
   } else {
     for(const c of candidates) {
       const controls=[];
-      if(c.evidence?.length) controls.push(button("장면",()=>jump(c.evidence[0])));
+      const ref = candidateEvidence(c);
+      if(ref) controls.push(button("원본 프레임",()=>{boxedCandidate=c;jump(ref);}));
       controls.push(button("판단",()=>openCandidate(c)));
-      const summary=[c.kind==="ocr"?"OCR":"결함", c.proposal?.code || Object.keys(c.proposal || {}).join(", "),c.model_version,named(c.decision || c.status)].filter(Boolean).join(" · ");
-      list.append(record(c.id,summary,controls));
+      const code = c.proposal?.code;
+      const title = c.kind === "ocr" ? "OCR · "+Object.keys(c.proposal || {}).join(", ") :
+        code === "REVIEW" ? "검토 영역 · 결함 유형 미분류" : "결함 후보 · "+(code || "코드 미상");
+      list.append(record(title,candidateDescription(c),controls));
     }
-    if(!candidates.length) list.append(empty("후보가 없습니다. 전체 영상을 보며 수동 관측을 기록할 수 있습니다."));
+    if(!candidates.length) list.append(empty("이 영상에 저장된 후보가 없습니다. 전체 영상을 보며 수동 관측을 기록할 수 있습니다."));
   }
 }
 function openCandidate(c) {
   candidateId=c.id; el("candidate-form").reset(); el("candidate-fields").replaceChildren();
-  el("candidate-detail").textContent=[c.id,c.model_version,c.raw_text].filter(Boolean).join(" · ");
+  const needsCode = c.kind === "defect" && c.proposal?.code === "REVIEW";
+  el("candidate-detail").textContent=[needsCode && "검토 영역 · 결함 유형 미분류",c.id,candidateDescription(c),c.raw_text].filter(Boolean).join(" · ");
+  const hint = el("candidate-guidance");
+  hint.hidden = !needsCode;
+  hint.textContent = needsCode ? "원본에서 결함 유형을 확인해 수정 후 채택하고 실제 관측 코드를 입력하세요. 결함이 없으면 기각하고 판단이 어려우면 보류할 수 있습니다." : "";
+  el("candidate-adopt").disabled = needsCode;
+  el("candidate-decision").value = needsCode ? "modify" : "adopt";
   if(c.kind==="ocr") {
     for(const [key,val] of Object.entries(c.proposal || {})) {
       const group=node("div"), label=node("label",null,"checkbox");
@@ -349,14 +550,19 @@ function openCandidate(c) {
       group.append(label,input);el("candidate-fields").append(group);
     }
   } else {
-    const label=node("label","제안 코드 / 수정 코드"), input=node("input");
-    input.id="candidate-code";input.value=c.proposal?.code || "";label.append(input);
+    const label=node("label",needsCode ? "판독자가 확인한 실제 관측 코드" : "제안 코드 / 수정 코드"), input=node("input");
+    input.id="candidate-code";input.value=needsCode ? "" : c.proposal?.code || "";
+    if (needsCode) input.placeholder="확인한 결함의 관측 코드";
+    label.append(input);
     el("candidate-fields").append(label);
   }
   el("candidate-dialog").showModal();
 }
 async function decideCandidate() {
   const c=state.candidates[candidateId], decision=el("candidate-decision").value;
+  if (c.kind === "defect" && c.proposal?.code === "REVIEW" && decision === "adopt") {
+    throw Error("결함 유형이 미분류입니다. 수정 후 채택을 선택하고 실제 관측 코드를 입력하세요.");
+  }
   const payload={id:c.id,decision,actor:actor()};
   if(c.kind==="ocr" && ["adopt","modify"].includes(decision)) {
     payload.fields=[...el("candidate-fields").querySelectorAll("input[type=checkbox]:checked")].map(i=>i.dataset.ocrKey);
@@ -373,6 +579,7 @@ async function decideCandidate() {
     }
   } else if(c.kind!=="ocr" && decision==="modify") {
     const code=trim("candidate-code");if(!code) throw Error("수정 코드를 입력하세요.");
+    if (code.toUpperCase() === "REVIEW") throw Error("검토 영역을 채택하려면 실제 관측 코드를 입력하세요.");
     payload.changes={code};
   }
   await action("decide_candidate",payload);el("candidate-dialog").close();notice("후보 판단을 저장했습니다.");
@@ -465,12 +672,15 @@ el("history-asset").addEventListener("change",renderAssetHistory);
 el("run").addEventListener("change",()=>{
   runId=el("run").value;mediaId="";pendingSeek=null;resetEditor();populateSelectors();renderLedger();renderInterval();
 });
-el("media").addEventListener("change",()=>{mediaId=el("media").value;pendingSeek=null;bindVideo();});
+el("media").addEventListener("change",()=>{mediaId=el("media").value;pendingSeek=null;bindVideo();renderLedger();});
 el("video-file").addEventListener("change",()=>{const file=el("video-file").files[0];el("video-file").value="";safely(()=>bindLocalFile(file));});
+el("analyze").addEventListener("click",()=>safely(startInference));
 el("prev-frame").addEventListener("click",()=>stepFrame(-1));el("next-frame").addEventListener("click",()=>stepFrame(1));
 video.addEventListener("loadedmetadata",applySeek);
 video.addEventListener("loadeddata",renderTransport);video.addEventListener("timeupdate",renderTransport);
-video.addEventListener("seeking",()=>{liveFrameTime=null;});
+video.addEventListener("seeking",()=>{liveFrameTime=null;renderCandidateBox();});
+for (const event of ["seeked","play","pause","resize"]) video.addEventListener(event,renderCandidateBox);
+window.addEventListener("resize",renderCandidateBox);
 video.addEventListener("error",()=>{
   if(!video.getAttribute("src"))return;
   el("video-empty").hidden=false;el("video-empty").textContent="이 영상을 재생할 수 없습니다. 등록된 파일과 브라우저의 코덱 지원을 확인하세요.";
@@ -494,7 +704,9 @@ el("observation-form").addEventListener("submit",e=>{e.preventDefault();safely(s
 el("close-dialog").addEventListener("click",()=>el("candidate-dialog").close());
 el("candidate-form").addEventListener("submit",e=>{
   e.preventDefault();
-  decideCandidate().catch(error=>{el("candidate-detail").textContent=error.message;});
+  decideCandidate().catch(error=>{
+    const hint=el("candidate-guidance");hint.textContent=error.message;hint.hidden=false;
+  });
 });
 function scoringInput(text, selected) {
   if (!text) return selected ? {scoring_profile:selected} : {};
@@ -559,3 +771,4 @@ safely(async()=>{
   const data=await jsonRequest(endpoint);
   updateProject(data);renderEvidence();
 });
+void loadModel();

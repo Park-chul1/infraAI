@@ -1,9 +1,13 @@
 import argparse
+import os
+import sys
 from contextlib import closing
 from pathlib import Path
 
 from .backup import backup_database
 from .demo import ensure_demo
+from .model_config import local_model
+from .model_jobs import ModelJobs
 from .server import make_server
 from .store import Store
 
@@ -14,14 +18,29 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--backup", type=Path, metavar="NEW_FILE",
                         help="create and verify a SQLite backup, then exit")
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--checkpoint", type=Path, help="use verified local RunPod weights")
+    models.add_argument("--no-model", action="store_true", help="open the manual review workbench")
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--sample-fps", type=float, default=1.0,
+                        help="source frames per second to analyze, 0 for every frame")
+    parser.add_argument("--threshold", type=float, default=0.25, help="minimum detector score")
     args = parser.parse_args()
     if args.backup:
         print(backup_database(args.db, args.backup))
         return
+    config = {} if args.no_model else local_model()
+    runtime = config.get("python")
+    if runtime and os.path.abspath(sys.executable) != os.path.abspath(runtime):
+        if not os.path.isfile(runtime):
+            parser.error("설정된 모델 Python이 없습니다. model_config로 다시 지정하거나 --no-model을 사용하세요.")
+        os.execv(runtime, [runtime, "-m", "infraai", *sys.argv[1:]])
+    checkpoint = args.checkpoint or config.get("checkpoint")
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(Store(str(args.db))) as store:
         ensure_demo(store)
-        with make_server(store, args.port) as server:
+        with closing(ModelJobs(store, checkpoint, args.device, args.sample_fps, args.threshold)) as jobs, \
+                make_server(store, args.port, model_jobs=jobs) as server:
             print(f"infraAI  http://127.0.0.1:{server.server_port}  ({args.db})", flush=True)
             try:
                 server.serve_forever()
