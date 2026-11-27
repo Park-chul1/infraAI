@@ -221,6 +221,59 @@
     ]
   },
   {
+    "id": "P06",
+    "title": "하수관로 DB 구조·인수·운영 및 복구 계획 수립",
+    "phase": "기획",
+    "role": "데이터 아키텍트·운영 검수",
+    "days": 1,
+    "deps": [],
+    "fr": [
+      "FR01",
+      "FR02",
+      "FR03",
+      "FR05",
+      "FR06",
+      "FR07",
+      "FR08"
+    ],
+    "input": "정부 개정전문, 공급자 공개 문서, 기존 SEWR-8~18 인수 기준",
+    "output": "docs/planning/database-operations.md",
+    "scope": "조직·사업·자산·조사·관측·증거·승인본 키 및 권한을 정의하고, 재반입·사업 이관·백업 복구·고객 반환 절차를 설계한다.",
+    "acceptance": [
+      "국내외 하수 DB 공급자의 공개된 기능과 infraAI의 선택을 판본·출처별로 대조한다.",
+      "자산·조사·증거의 식별 관계, 정·역주행 중복, 승인본 계보, 다사업 격리에 대한 시험을 명시한다.",
+      "재반입 실패 복구, 동시 편집 충돌, 외부 보관 매체의 책임, 반환·삭제·독립 복구 연습의 절차와 합격 기준을 명시한다.",
+      "계약/현장 검증이 필요한 조건, 구현 담당 티켓, 파일럿 목표와 측정 방법을 연결한다."
+    ],
+    "evidence": [
+      {
+        "id": "DB-WinCan",
+        "url": "https://cdlabdev.atlassian.net/wiki/spaces/FAQ/pages/1228540939/WinCan+SQL+Server+English"
+      },
+      {
+        "id": "DB-ITpipes",
+        "url": "https://support.itpipes.com/hc/en-us/articles/35513315688731-GIS-Receive-Tool"
+      },
+      {
+        "id": "DB-PipeRepair",
+        "url": "https://github.com/nasaman2002/PipeTools/releases/tag/PipeRepair"
+      },
+      {
+        "id": "DB-nPASS",
+        "url": "https://waterplatform.or.kr/kwa-953-35"
+      }
+    ],
+    "case_ids": [
+      "DB01",
+      "DB02",
+      "DB03",
+      "DB04",
+      "DB05",
+      "DB06",
+      "DB07"
+    ]
+  },
+  {
     "id": "D01",
     "title": "사업·원본 등록과 재반입 처리",
     "phase": "구현",
