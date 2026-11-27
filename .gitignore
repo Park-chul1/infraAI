@@ -1,0 +1,15 @@
+# 고객 원자료와 로컬 작업 환경
+private/
+raw/
+data/raw/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.wmv
+.DS_Store
