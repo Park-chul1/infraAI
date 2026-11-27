@@ -13,3 +13,13 @@ data/raw/
 *.mkv
 *.wmv
 .DS_Store
+
+# 로컬 판독 저장소 및 런타임 산출물
+__pycache__/
+*.py[cod]
+*.sqlite
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.webm
+!infraai/static/demo-video.webm

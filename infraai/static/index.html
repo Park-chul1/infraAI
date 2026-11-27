@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>infraAI · 하수관로 판독</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/intake.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span>infra<span>AI</span></div>
+    <div class="product-name">하수관로 CCTV</div>
+    <div class="connection" id="connection" role="status">프로젝트 연결 중</div>
+  </header>
+  <div class="layout">
+    <nav class="sidebar" aria-label="프로젝트 메뉴">
+      <div class="project-card"><span class="label">현재 프로젝트</span><strong id="project-name">—</strong></div>
+      <button type="button" data-page="work" aria-current="page"><span aria-hidden="true">◉</span> 판독 작업대</button>
+      <button type="button" data-page="assets"><span aria-hidden="true">▤</span> 자료 대장</button>
+      <a class="intake-link" id="intake-link" href="/intake">사업·자료 등록</a>
+      <button type="button" data-page="release"><span aria-hidden="true">☷</span> 검수·납품</button>
+    </nav>
+    <main>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <section id="page-work" aria-labelledby="work-title">
+        <div class="heading"><div><span class="label">판독 워크스페이스</span><h1 id="work-title">판독 작업대</h1></div>
+          <label class="actor">판독자 이름<input id="operator" value="판독자" required maxlength="80"></label>
+        </div>
+        <div class="toolbar">
+          <label>조사 주행<select id="run"></select></label><label>영상 파일<select id="media"></select></label>
+          <label class="file-button">로컬 영상 연결<input id="video-file" type="file" accept="video/*"></label>
+        </div>
+        <div class="desk">
+          <div class="left">
+            <article class="player">
+              <div class="player-head"><span class="indicator"></span><b id="video-label">영상</b><span id="media-kind"></span></div>
+              <div class="viewport"><video id="video" controls playsinline preload="metadata"></video><p id="video-empty" hidden></p></div>
+              <div class="transport"><output id="time">00:00.000</output><span id="frame"></span>
+                <button id="prev-frame" type="button" aria-label="이전 프레임">‹ 1F</button><button id="next-frame" type="button" aria-label="다음 프레임">1F ›</button></div>
+            </article>
+            <div class="interval">
+              <div><b>검토 구간</b><small id="interval-summary">—</small></div>
+              <button type="button" id="interval-start">시작점 지정</button><button type="button" id="interval-save">여기까지 검토</button>
+            </div>
+            <section class="panel ledger">
+              <div class="tabs" role="group" aria-label="판독 기록 보기"><button data-ledger="observations" aria-pressed="true">관측 기록 <span id="obs-count">0</span></button><button data-ledger="candidates" aria-pressed="false">AI·OCR 후보 <span id="cand-count">0</span></button></div>
+              <div class="ledger-content" id="ledger-content"></div>
+            </section>
+          </div>
+          <section class="panel editor" aria-labelledby="editor-title">
+            <div class="card-heading"><h2 id="editor-title">관측 편집</h2><button type="button" id="new-obs" class="text-button">새 기록</button></div>
+            <form id="observation-form">
+              <p class="evidence-context" id="capture-info">관측에 연결할 장면을 선택하세요.</p>
+              <button class="capture-button" type="button" id="capture">현재 프레임 연결</button>
+              <label class="checkbox"><input id="allow-photo" type="checkbox"> 반출 가능한 사진으로 프레임 저장</label>
+              <div id="chips" class="chips"></div>
+              <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL" maxlength="80" required></label>
+              <div class="form-grid"><label>거리 (m)<input id="distance" type="number" step="any" placeholder="미상"></label>
+              <label>등급<input id="grade" maxlength="40" placeholder="미정"></label></div>
+              <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option></select></label>
+              <label>본 식별자<input id="unit" placeholder="예: U-01" maxlength="100"></label></div>
+              <details><summary>연속 결함·시계 방향</summary>
+                <label>결함 그룹 ID<input id="group" maxlength="100"></label>
+                <label>연속점 역할<select id="series"><option value="">미지정</option><option value="start">시작</option><option value="middle">중간</option><option value="change">변곡</option><option value="end">종료</option></select></label>
+                <div class="form-grid"><label>시작 (시)<input id="clock-from" type="number" min="1" max="12"></label>
+                <label>끝 (시)<input id="clock-to" type="number" min="1" max="12"></label></div>
+              </details>
+              <label>판독 메모<textarea id="notes" rows="2" placeholder="확인한 상태와 판단 근거"></textarea></label>
+              <button type="submit" class="primary" id="save-obs">관측 저장</button>
+            </form>
+          </section>
+        </div>
+      </section>
+      <section id="page-assets" hidden>
+        <div class="heading"><div><span class="label">프로젝트 데이터</span><h1>자료 대장</h1></div></div>
+        <div class="panel section-pad"><h2>관로·맨홀</h2><div id="asset-table"></div></div>
+        <div class="panel section-pad"><h2>시설별 검사 이력</h2>
+          <label>조회할 시설<select id="history-asset"></select></label>
+          <div id="asset-history" aria-live="polite"></div></div>
+        <div class="panel section-pad"><h2>원본 반입 이력</h2><div id="sources"></div></div>
+      </section>
+      <section id="page-release" hidden>
+        <div class="heading"><div><span class="label">프로젝트 전체</span><h1>검수·납품</h1></div></div>
+        <div class="review-layout">
+          <div class="panel section-pad"><h2>검수 제출</h2><p>현재 프로젝트의 관측과 근거를 제출 시점의 판본으로 보관합니다.</p>
+            <form id="submission-form">
+              <label>제출자<input id="submitter" required maxlength="80"></label>
+              <details class="score-details"><summary>본별 등급 첨부 (선택)</summary>
+                <label>공개 기준판<select id="scoring-profile">
+                  <option value="">선택 안 함</option>
+                  <option value="manual_202601">2026.1 정부 매뉴얼 표 6.5</option>
+                  <option value="hoengseong_kcs2017">횡성 공고 KCS 61 20 40:2017 표 8.3-2</option>
+                </select></label>
+                <label>JSON 파일 불러오기<input type="file" id="score-file" accept=".json,application/json"></label>
+                <label>본별 등급 JSON<textarea id="scored-units" rows="5" spellcheck="false" placeholder="검수한 본별 행을 배열로 붙여넣으세요."></textarea></label>
+                <p class="muted">파일을 불러온 뒤 제출 전에 편집할 수 있습니다. 구조·운영 등급은 1~5의 정수이며, 출처 위치와 관련 관측 ID 목록을 함께 기록합니다.</p>
+                <details><summary>행 형식 보기</summary><pre>[{
+  "asset_id": "시설 ID",
+  "inspection_id": "조사 ID",
+  "unit_id": "본 ID",
+  "structure_grade": 2,
+  "operation_grade": 1,
+  "source_locator": "검수표 2쪽 3행",
+  "observation_ids": []
+}]</pre></details>
+              </details>
+              <button type="submit" id="submit-release" class="primary">현재 판본 제출</button></form></div>
+          <div class="panel section-pad"><h2>검수 결정</h2><form id="decision-form">
+            <label>제출 판본<select id="submission" required></select></label>
+            <div class="form-grid"><label>검수자<input id="reviewer" placeholder="제출자와 다른 이름" required maxlength="80"></label>
+            <label>결정<select id="decision"><option value="approve">승인</option><option value="conditional">조건부 승인</option><option value="return">반려</option><option value="reshoot">재촬영 요청</option></select></label></div>
+            <label>동일 결함으로 확인한 그룹<input id="confirmed-groups" placeholder="해당 시 그룹 ID를 쉼표로 구분"></label>
+            <label>검수 사유<textarea id="review-reason" rows="2" placeholder="미검토·불탐 구간과 보완 사항"></textarea></label>
+            <button type="submit" class="primary">결정 기록</button></form></div>
+        </div>
+        <div class="panel section-pad"><h2>판본 이력</h2><div id="releases"></div></div>
+      </section>
+    <dialog id="candidate-dialog"><form id="candidate-form"><div class="card-heading"><h2>후보 판단</h2><button id="close-dialog" type="button">닫기</button></div>
+        <p class="evidence-context" id="candidate-detail"></p><label>결정<select id="candidate-decision"><option value="adopt">채택</option><option value="modify">수정 후 채택</option><option value="reject">기각</option><option value="hold">보류</option></select></label>
+        <div id="candidate-fields"></div><button type="submit" class="primary">판단 저장</button></form></dialog>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><title>자료 반입 · infraAI</title>
+  <link rel="stylesheet" href="/static/intake.css"><script defer src="/static/intake.js"></script>
+  <script defer src="/static/mapping.js"></script>
+</head>
+<body>
+  <header><div class="brand"><i aria-hidden="true"></i>infra<span>AI</span></div><a id="workspace" href="/">판독 작업대 ↗</a></header>
+  <main>
+    <h1>자료 반입</h1>
+    <form id="project-form" class="project-bar">
+      <label>사업 ID<input required name="project" autocomplete="off" placeholder="예: survey-2026"></label>
+      <button type="submit" name="open">사업 열기</button><button type="submit" name="create" class="secondary">새 사업 생성</button>
+    </form>
+    <p id="status" role="status" aria-live="polite">사업을 열거나 새로 만들어 주세요.</p>
+    <section id="data-entry" hidden>
+      <div class="overview"><strong id="current-project"></strong><span id="counts"></span></div>
+      <nav aria-label="반입 종류"><button type="button" data-tab="source" aria-pressed="true">원본 자료</button><button type="button" data-tab="asset" aria-pressed="false">관로·맨홀</button><button type="button" data-tab="run" aria-pressed="false">영상 주행</button></nav>
+      <form class="panel" id="source">
+        <h2>원본 자료 등록</h2>
+        <p>출처와 판본을 지정한 행 묶음을 보관합니다. 같은 판본의 다른 파일이나 부모 행이 맞지 않는 자료는 충돌 목록에 남습니다.</p>
+        <label>원본 형식<select name="format"><option value="json">JSON 패킷</option><option value="csv">CSV 대장</option></select></label>
+        <label>원본 파일<input name="packet" type="file" required accept=".json,application/json"></label>
+        <fieldset id="csv-fields" hidden disabled><legend>CSV 판본 정보</legend>
+          <p>쉼표로 구분한 512 KiB 이하의 단일 표를 읽습니다. 헤더 다음 첫 데이터 행의 행 ID는 1입니다. 빈 셀과 선행 0을 보존합니다.</p>
+          <div class="fields"><label>원본 ID<input name="source_id" required></label><label>판본<input name="version" required></label>
+          <label>표 이름<input name="table" required></label><label>인코딩<select name="encoding" required><option value="">선택</option><option value="utf-8-sig">UTF-8 (BOM 포함 가능)</option><option value="cp949">CP949 (윈도우 한글)</option></select></label></div>
+        </fieldset>
+        <div class="actions"><button type="submit">원본 등록</button><button id="sample" class="secondary" type="button">예시 JSON 받기</button></div>
+      </form>
+      <form class="panel" id="asset" hidden>
+        <h2>관로·맨홀 등록</h2>
+        <div class="fields">
+          <label>시설 ID<input required name="id" placeholder="예: 00017"></label>
+          <label>시설 종류<select name="kind"><option value="pipe">관로</option><option value="manhole">맨홀</option></select></label>
+          <label>재질<input name="material" placeholder="예: 흄관"></label>
+          <label>단면<select name="shape"><option value="">미확인</option><option value="circular">원형</option><option value="box">사각형</option><option value="other">기타</option></select></label>
+          <label>관로 연장 (m)<input name="length_m" type="number" min="0" step="any"></label>
+          <label>맨홀 깊이 (m)<input name="depth_m" type="number" min="0" step="any"></label>
+          <label>원형 지름 (mm)<input name="diameter_mm" type="number" min="0" step="any"></label>
+          <label>사각 폭 (mm)<input name="width_mm" type="number" min="0" step="any"></label>
+          <label>사각 높이 (mm)<input name="height_mm" type="number" min="0" step="any"></label>
+          <label>준공 시점<input name="completed_on" placeholder="YYYY 또는 YYYY-MM-DD"></label>
+          <label>설치 시점<input name="installed_on" placeholder="YYYY 또는 YYYY-MM-DD"></label>
+          <label>상류측 맨홀 ID<input name="upstream_node"></label><label>하류측 맨홀 ID<input name="downstream_node"></label>
+        </div>
+        <fieldset class="source-ref"><legend>대장 원본 행 (선택)</legend>
+          <label>원본 판본<select name="source_version"></select></label><label>원본 표<input name="source_table"></label><label>행 ID<input name="source_row"></label>
+        </fieldset>
+        <button type="submit">시설 등록</button>
+      </form>
+      <form class="panel" id="run" hidden>
+        <h2>영상 주행 등록</h2>
+        <div class="fields">
+          <label>시설<select name="asset_id" required></select></label>
+          <label>조사 회차 ID<input name="inspection_id" required></label>
+          <label>주행 ID<input name="id" required></label>
+          <label>촬영일<input name="surveyed_on" type="date"></label>
+          <label>주행 방향<select name="direction"><option value="unknown">미확인</option><option value="forward">순방향 (상류 출발)</option><option value="reverse">역방향 (하류 출발)</option></select></label>
+          <label>거리계 끝값 (m)<input name="distance_m" type="number" step="any" placeholder="역주행 음수 원값 허용"></label>
+          <label>판독 불가 구간 (m)<input name="unreadable" placeholder="예: [[2,5], [7,9]]" aria-describedby="run-interval-hint"></label>
+          <label>중단 사유 (선택)<input name="stop_reason" placeholder="예: 퇴적물로 진입 중단"></label>
+        </div>
+        <p id="run-interval-hint">주행 출발점부터 이동한 거리의 [시작, 끝]을 입력하세요. 역방향 주행도 양의 거리로 기록합니다.</p>
+        <label class="check"><input name="origin_known" type="checkbox">출발 맨홀에서 거리계 영점을 확인함</label>
+        <fieldset><legend>로컬 영상</legend>
+          <p>분할 영상은 한 번에 선택하세요. 표시된 순서로 각 파일의 이름·크기·SHA-256·읽을 수 있는 재생시간을 기록합니다. 원본 영상은 이 기기에 둡니다.</p>
+          <div class="fields"><label>영상 파일 (여러 개 선택 가능)<input name="video" type="file" multiple required accept="video/*,.mp4,.webm,.mkv,.mov,.avi"></label>
+          <label>공통 FPS (모르거나 서로 다르면 공란)<input name="fps" type="number" step="any" min="0" placeholder="미확인"></label></div>
+          <ol id="selected-media" aria-label="영상 등록 순서"></ol>
+          <label class="check"><input name="photo_allowed" type="checkbox">선택한 모든 영상의 증거사진 반출 허가를 받았습니다.</label>
+        </fieldset>
+        <fieldset class="source-ref"><legend>촬영일지 원본 행 (선택)</legend>
+          <label>원본 판본<select name="source_version"></select></label><label>원본 표<input name="source_table"></label><label>행 ID<input name="source_row"></label>
+        </fieldset>
+        <button type="submit">주행 등록</button>
+      </form>
+    </section>
+  </main>
+</body></html>
