@@ -32,3 +32,7 @@ legend{font-weight:650;font-size:14px;color:#385750}
 .check input{width:16px;height:16px;min-height:0}
 p{font-size:14px}
 [hidden]{display:none!important}
+.project-bar{flex-wrap:wrap}
+.project-bar details.derive{flex-basis:100%;margin-top:.25rem}
+.project-bar details.derive p{margin:.4rem 0;color:#4b5d5b;font-size:.9rem}
+.project-bar details.derive label{display:inline-flex;flex-direction:column;margin-right:.75rem}

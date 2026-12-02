@@ -186,11 +186,19 @@ function startIntake() {
       setSourceFormat();
       byId("selected-media").replaceChildren();
     }
-    const value = create ? await request("/api/projects", "POST", {id}) : await request(endpoint(id));
+    let body = {id};
+    if (create === "derive") {
+      const from = projectForm.elements.copy_project.value.trim();
+      if (!from || from === id) throw new Error("복사할 원래 사업 ID와 다른 새 사업 ID를 입력하세요.");
+      body = {id, copy_from:{project:from, phase:projectForm.elements.copy_phase.value}};
+    }
+    const value = create ? await request("/api/projects", "POST", body) : await request(endpoint(id));
     showProject(id, value);
-    notice(create ? "새 사업을 만들었습니다." : "사업을 열었습니다.");
+    notice(create === "derive" ? "원래 사업의 대장과 사업 정보를 복사해 새 사업을 만들었습니다." :
+      create ? "새 사업을 만들었습니다." : "사업을 열었습니다.");
   }
-  projectForm.onsubmit = e => { e.preventDefault(); task(() => openProject(e.submitter?.name === "create")); };
+  projectForm.onsubmit = e => { e.preventDefault(); const name = e.submitter?.name;
+    task(() => openProject(name === "derive" ? "derive" : name === "create")); };
 
   function locator(form) {
     const selected = form.elements.source_version.value;

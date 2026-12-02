@@ -13,6 +13,12 @@
     <form id="project-form" class="project-bar">
       <label>사업 ID<input required name="project" autocomplete="off" placeholder="예: survey-2026"></label>
       <button type="submit" name="open">사업 열기</button><button type="submit" name="create" class="secondary">새 사업 생성</button>
+      <details class="derive"><summary>기존 사업에서 보수 후·재조사 사업 만들기</summary>
+        <p>원래 사업의 사업 정보·시설 대장·원본 자료·매핑·코드표만 복사합니다. 주행·관측·검수 판본은 복사하지 않으며 원래 사업은 바뀌지 않습니다.</p>
+        <label>원래 사업 ID<input name="copy_project" autocomplete="off"></label>
+        <label>조사 구분<select name="copy_phase"><option value="보수후">보수 후</option><option value="재조사">재조사</option><option value="보수전">보수 전</option></select></label>
+        <button type="submit" name="derive" class="secondary">위 사업 ID로 복사해 만들기</button>
+      </details>
     </form>
     <p id="status" role="status" aria-live="polite">사업을 열거나 새로 만들어 주세요.</p>
     <section id="data-entry" hidden>

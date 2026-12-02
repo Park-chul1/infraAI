@@ -56,10 +56,12 @@ class Store:
                 self._db.rollback()
                 raise
 
-    def create(self, project_id):
+    def create(self, project_id, initial=None):
         project_id = _project_key(project_id)
         state = {"project_id": project_id, "assets": {}, "runs": {},
                  "observations": {}, "candidates": {}, "releases": {}, "sources": {}}
+        if initial:
+            state.update({k: v for k, v in initial.items() if k != "project_id"})
         with self._write():
             try:
                 self._db.execute("INSERT INTO project_revisions VALUES (?, 0, ?)",
