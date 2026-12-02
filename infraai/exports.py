@@ -393,6 +393,20 @@ def _anomaly_workbook(summary, observations, evidence):
     unresolved = [[o["asset_id"], o["inspection_id"], o["run_id"], o["observation_id"], o["code"],
                    o["raw_distance"], o["distance_m"], POSITION_STATUS_LABELS[o["position_status"]]]
                   for o in observations if o["position_status"] != "normalized"]
+    grade_by = {(g["asset_id"], g["inspection_id"]): g for g in summary["scoring"]["sections"]}
+    counts = defaultdict(lambda: [0, set()])
+    for o in defects:
+        counts[(o["asset_id"], o["inspection_id"])][0] += 1
+        counts[(o["asset_id"], o["inspection_id"])][1].add(o["physical_group_key"])
+    per_pipe = []
+    for s in summary["sections"]:
+        key = (s["asset_id"], s["inspection_id"])
+        g = grade_by.get(key, {})
+        per_pipe.append([s["asset_id"], s["inspection_id"], s["length_m"], s["travel_m"], s["unfilmed_m"],
+                         {True: "완주", False: "미완주"}.get(s["complete"], "확인 필요"),
+                         counts[key][0], len(counts[key][1]),
+                         float(g["structure_grade"]) if g else "미산정",
+                         float(g["operation_grade"]) if g else "미산정"])
     info = [["사업", summary["project_id"]], ["납품 판본", summary["release_id"]],
             ["상태", "승인" if summary["status"] == "approved" else "조건부 승인"],
             ["검수자", summary["approved_by"]], ["승인 시각", summary["approved_at"]],
@@ -404,6 +418,8 @@ def _anomaly_workbook(summary, observations, evidence):
     return workbook([
         ("개요", ["항목", "값"], info),
         ("이상항목집계", ["보고서", "시설", "조사", "이상항목", "등급", "관측 행", "물리 결함 개소"], tally),
+        ("관로별요약", ["관로", "조사", "연장(m)", "총주행거리(m)", "미주행거리(m)", "완주여부", "결함 관측 행",
+                    "물리 결함 개소", "구조적 상태등급", "운영적 상태등급"], per_pipe),
         ("관측상세", ["보고서", "시설", "조사", "방향", "주행", "관측", "이상항목", "등급", "분류", "원문 거리",
                    "주행거리(m)", "상류기준 위치(m)", "위치 상태", "시계 시작", "시계 끝", "연속결함", "비고",
                    "근거 영상 시각"], detail),
@@ -457,7 +473,7 @@ def export_release(state, release_id):
         "reports.csv → observation_ids → observations.csv → evidence.csv 순서로 원행을 찾습니다.\n"
         "external_reference는 승인 환경에서 원본 파일을 연결해야 하며, withheld는 반출하지 않은 근거입니다.\n"
         "bundled_synthetic은 ZIP에 포함된 합성 영상입니다. photo_path가 있으면 동봉된 캡처입니다.\n"
-        "anomaly-summary.xlsx는 이상항목 집계·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
+        "anomaly-summary.xlsx는 이상항목 집계·관로별 요약·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
         "survey-report.html은 관로별 현황 조사 보고서(조사표·관로 도식·사진대장)입니다. 브라우저에서 A4로 인쇄해 PDF로 저장합니다.\n"
         "report.html은 브라우저 인쇄에서 PDF로 저장할 수 있습니다. 발주처 고유 양식은 별도 검증 대상입니다.\n"
         "grades.csv는 검수자가 출처를 지정한 본별 등급만 담습니다. 미산정은 0등급이 아닙니다.\n"

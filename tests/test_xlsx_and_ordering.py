@@ -106,7 +106,7 @@ class WorkbookTests(unittest.TestCase):
         with ZipFile(BytesIO(self.xlsx)) as z:
             book = ElementTree.fromstring(z.read("xl/workbook.xml"))
         names = [s.get("name") for s in book.iterfind(".//m:sheet", NS)]
-        self.assertEqual(names, ["개요", "이상항목집계", "관측상세", "조사범위", "위치미확정"])
+        self.assertEqual(names, ["개요", "이상항목집계", "관로별요약", "관측상세", "조사범위", "위치미확정"])
 
     def test_tally_counts_by_code_and_grade(self):
         tally = sheet_rows(self.xlsx, 2)
@@ -115,13 +115,19 @@ class WorkbookTests(unittest.TestCase):
         self.assertEqual(sorted((r[4] or "", r[5]) for r in cl), [("", "1"), ("2", "1"), ("3", "1")])
 
     def test_detail_sheet_follows_pipe_order_and_keeps_formula_text_inert(self):
-        detail = sheet_rows(self.xlsx, 3)
+        detail = sheet_rows(self.xlsx, 4)
         self.assertEqual([r[5] for r in detail[1:5]], ["b-early", "a-late", "d-rev-mid", "c-rev-near-end"])
         self.assertEqual(detail[3][3], "역주행")
         with ZipFile(BytesIO(self.xlsx)) as z:
-            sheet = z.read("xl/worksheets/sheet3.xml").decode()
+            sheet = z.read("xl/worksheets/sheet4.xml").decode()
         self.assertNotIn("<f>", sheet)
         self.assertIn("=HYPERLINK(&quot;x&quot;)", sheet.replace('"', "&quot;"))
+
+    def test_per_pipe_summary(self):
+        rows = sheet_rows(self.xlsx, 3)
+        self.assertEqual(rows[0][:6], ["관로", "조사", "연장(m)", "총주행거리(m)", "미주행거리(m)", "완주여부"])
+        self.assertEqual(rows[1][:2], ["P1", "S1"])
+        self.assertEqual(rows[1][8:], ["미산정", "미산정"])
 
     def test_html_report_shows_direction_and_print_layout(self):
         self.assertIn("<th>방향</th>", self.html)
