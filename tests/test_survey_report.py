@@ -82,8 +82,10 @@ class SurveyReportTests(unittest.TestCase):
         self.assertEqual(len(captions), 12)
         self.assertEqual(captions[0], "(상태)조사시작(순주행)(중) [00:00:06]")
         self.assertEqual(captions[2], "(관로)균열원주(소) [00:00:36]")
-        self.assertEqual(captions[8], "(상태)조사시작(역주행)(중) [00:00:20]")
-        self.assertIn("-0.50m", pages[0])  # reverse distances are signed like the delivered report
+        # Reverse rows: farthest from the downstream manhole first, 조사시작(역주행) last.
+        self.assertEqual(captions[8], "(상태)조사중단(중) [00:01:02]")
+        self.assertEqual(captions[11], "(상태)조사시작(역주행)(중) [00:00:20]")
+        self.assertIn("-0.50m", pages[1])  # reverse distances are signed like the delivered report
         self.assertEqual(pages[1].count('class="ph"'), 2)
 
     def test_missing_values_are_not_zero(self):

@@ -255,8 +255,14 @@ def _ordered_items(release, asset, runs, manhole_runs=()):
     # program sorts the same way once direction and distance are entered.
     # Same distance: pipe rows before the start-manhole rows, then by video time.
     rank = {"forward": 0, "manhole": 0, "reverse": 1}
-    items.sort(key=lambda i: (rank.get(i["direction"], 2),
-                              abs(i["distance"]) if isinstance(i["distance"], (int, float)) else math.inf,
+    # Reverse rows read on the same top-down axis: farthest from the downstream manhole
+    # first, 조사시작(역주행) at 0.00 m last (delivered report, page 3).
+    def along(i):
+        if not isinstance(i["distance"], (int, float)):
+            return math.inf
+        return -abs(i["distance"]) if i["direction"] == "reverse" else abs(i["distance"])
+
+    items.sort(key=lambda i: (rank.get(i["direction"], 2), along(i),
                               i["direction"] == "manhole",
                               i["time_ms"] if isinstance(i.get("time_ms"), (int, float)) else math.inf,
                               i["observation_id"]))
