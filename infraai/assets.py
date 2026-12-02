@@ -58,7 +58,7 @@ def save_asset(state, payload):
     kind = row.setdefault("kind", "pipe")
     if kind not in ("pipe", "manhole") or previous and previous["kind"] != kind:
         raise ValueError("asset kind must be pipe or manhole and cannot change")
-    for name in ("length_m", "depth_m", "diameter_mm", "width_mm", "height_mm"):
+    for name in ("length_m", "depth_m", "diameter_mm", "width_mm", "height_mm", "unit_length_m"):
         value = row.get(name)
         if value is not None and _number(value, name) <= 0:
             raise ValueError(f"{name} must be positive when known")

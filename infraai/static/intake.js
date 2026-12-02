@@ -267,7 +267,7 @@ function startIntake() {
       "manhole_type","invert","size","ladder"]) {
       if (f.elements[name].value.trim()) payload[name] = f.elements[name].value.trim();
     }
-    for (const name of ["length_m","depth_m","diameter_mm","width_mm","height_mm"]) {
+    for (const name of ["length_m","depth_m","diameter_mm","width_mm","height_mm","unit_length_m"]) {
       const n = number(f, name);
       if (n !== null) {
         if (n <= 0) throw new Error("시설의 측정값은 양수로 입력하고, 미확인 값은 비워 두세요.");

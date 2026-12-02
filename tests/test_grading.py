@@ -55,3 +55,28 @@ class GradingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutoUnitTests(unittest.TestCase):
+    def test_unit_from_position_when_unit_length_is_known(self):
+        state = {"assets": {"P": {"kind": "pipe", "length_m": 10, "unit_length_m": 2.5}},
+                 "runs": {"f": {"asset_id": "P", "direction": "forward", "origin_known": True},
+                          "r": {"asset_id": "P", "direction": "reverse", "origin_known": True}},
+                 "observations": {
+                     "a": {"run_id": "f", "distance_m": 1.0, "structure_score": 14},
+                     "b": {"run_id": "f", "distance_m": 10.0, "structure_score": 28},
+                     "c": {"run_id": "r", "distance_m": 1.0, "structure_score": 40},
+                     "d": {"run_id": "f", "distance_m": 5.0, "structure_score": 10, "unit_id": "9"},
+                     "e": {"run_id": "f", "structure_score": 5},
+                 }}
+        result = propose_unit_grades(state)
+        self.assertEqual(result["auto_assigned_units"], {"a": "1", "b": "4", "c": "4"})
+        self.assertEqual(result["unassigned_scored_observations"], ["e"])
+        grades = {r["unit_id"]: r["structure_grade"] for r in result["scored_units"]}
+        self.assertEqual(grades, {"1": 2, "4": 4, "9": 2})
+
+    def test_no_unit_length_keeps_manual_assignment(self):
+        state = {"assets": {"P": {"kind": "pipe", "length_m": 10}},
+                 "runs": {"f": {"asset_id": "P", "direction": "forward", "origin_known": True}},
+                 "observations": {"a": {"run_id": "f", "distance_m": 1.0, "structure_score": 14}}}
+        self.assertEqual(propose_unit_grades(state)["unassigned_scored_observations"], ["a"])

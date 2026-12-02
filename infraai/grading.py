@@ -15,6 +15,7 @@ The output is a *proposal* in the scored_units format. A reviewer checks it and
 attaches it to a submission; nothing here writes to the project.
 """
 from bisect import bisect_right
+import math
 from collections import defaultdict
 
 PROFILES = {"manual_202601": (0, 10, 20, 40, 70)}
@@ -28,6 +29,28 @@ def _units(obs):
     return units
 
 
+def _unit_from_position(state, run, obs):
+    """본 번호 from the upstream-based position when the asset records a pipe unit length.
+
+    Unit 1 starts at the upstream node. A point exactly on a joint goes to the
+    downstream unit except at the pipe end; the reader should set unit_id by hand
+    where a joint defect must count in both units.
+    """
+    from .exports import _position
+
+    asset = state.get("assets", {}).get(run.get("asset_id"), {})
+    unit_length = asset.get("unit_length_m")
+    if not isinstance(unit_length, (int, float)) or isinstance(unit_length, bool) or unit_length <= 0:
+        return None
+    position, status = _position(state, run, obs)
+    if status != "normalized":
+        return None
+    length = run.get("reference_length_m", asset.get("length_m"))
+    last = max(1, math.ceil(round(length / unit_length, 9))) if isinstance(length, (int, float)) else None
+    index = int(round(position / unit_length, 9) // 1) + 1
+    return str(min(index, last) if last else index)
+
+
 def propose_unit_grades(state, profile="manual_202601"):
     if profile not in PROFILES:
         raise ValueError("자동 산정은 2026.1 정부 매뉴얼 프로필만 지원합니다.")
@@ -37,12 +60,18 @@ def propose_unit_grades(state, profile="manual_202601"):
     seen = defaultdict(list)
     totals = defaultdict(lambda: defaultdict(float))
     missing_unit = []
+    auto = {}
     for oid, obs in sorted(observations.items()):
         run = runs.get(obs.get("run_id"))
         if not run:
             continue
         units = _units(obs)
         has_score = any(isinstance(obs.get(f), (int, float)) for _, f in CATEGORIES)
+        if not units and has_score:
+            unit = _unit_from_position(state, run, obs)
+            if unit is not None:
+                units = {unit}
+                auto[oid] = unit
         if not units:
             if has_score:
                 missing_unit.append(oid)
@@ -70,4 +99,5 @@ def propose_unit_grades(state, profile="manual_202601"):
         row["observation_ids"] = sorted(set(seen[key]))
         row["source_locator"] = f"자동 제안 · {profile} · 결함별 점수 최댓값 → 등급 경계 {list(bounds)}"
         rows.append(row)
-    return {"scoring_profile": profile, "scored_units": rows, "unassigned_scored_observations": missing_unit}
+    return {"scoring_profile": profile, "scored_units": rows, "unassigned_scored_observations": missing_unit,
+            "auto_assigned_units": auto}
