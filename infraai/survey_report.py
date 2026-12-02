@@ -50,6 +50,13 @@ def _t(value, unit=""):
     return escape(f"{value}{unit}")
 
 
+def _coord(value):
+    """Coordinates keep their entered precision; _t's 2-decimal rounding would move a point ~1 km."""
+    if isinstance(value, float):
+        return escape(f"{value:.8f}".rstrip("0").rstrip("."))
+    return _t(value)
+
+
 def _m(value, missing=""):
     return f"{value:.2f}m" if isinstance(value, (int, float)) and not isinstance(value, bool) else missing
 
@@ -145,7 +152,7 @@ def _header(release, info, asset, runs, cov, manholes, grades):
 
     def coord(mh):
         lat, lon = mh.get("lat"), mh.get("lon")
-        return f'위도:{_t(lat) or "미측정"}/경도:{_t(lon) or "미측정"}'
+        return f'위도:{_coord(lat) or "미측정"}/경도:{_coord(lon) or "미측정"}'
 
     unfilmed = []
     for run in runs:
@@ -292,7 +299,7 @@ def _manhole_pages(release, release_id, info, asset, inspection_id, runs):
 <tr class="sub"><th>맨홀종류</th><th>맨홀재질</th><th>맨홀깊이</th><th>최종조사깊이</th><th>인버트</th><th>크기</th><th>사다리모양</th><th>좌표</th></tr>
 <tr class="c"><td>{_t(asset.get("manhole_type"))}</td><td>{_t(asset.get("material"))}</td><td>{_m(depth, "미측정")}</td>
 <td>{_m(deepest, "미기록")}</td><td>{_t(asset.get("invert"))}</td><td>{_t(asset.get("size"))}</td><td>{_t(asset.get("ladder"))}</td>
-<td>{_t(asset.get("lat")) or "미측정"}/{_t(asset.get("lon")) or "미측정"}</td></tr>
+<td>{_coord(asset.get("lat")) or "미측정"}/{_coord(asset.get("lon")) or "미측정"}</td></tr>
 <tr><th colspan="2">맨홀 구조적 상태등급</th><td colspan="2">{g("structure_grade")}</td><th colspan="2">맨홀 운영적 상태등급</th><td colspan="2">{g("operation_grade")}</td></tr>
 <tr><th colspan="2">조사중단 사유</th><td colspan="6">{stop}</td></tr>
 </table>'''
@@ -380,9 +387,12 @@ def to_pdf(html_path, pdf_path, browser=None):
     if not exe:
         raise RuntimeError("PDF 변환에 필요한 Chrome/Chromium/Edge를 찾지 못했습니다. HTML을 브라우저에서 인쇄하세요.")
     pdf_path = Path(pdf_path).resolve()
-    subprocess.run([exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
-                    f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()],
-                   check=True, capture_output=True, timeout=180)
+    command = [exe, "--headless=new", "--disable-gpu", "--no-pdf-header-footer",
+               f"--print-to-pdf={pdf_path}", Path(html_path).resolve().as_uri()]
+    import os
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        command.insert(1, "--no-sandbox")  # Chrome refuses to start sandboxed as root (containers, CI)
+    subprocess.run(command, check=True, capture_output=True, timeout=180)
     if not pdf_path.exists() or pdf_path.stat().st_size == 0:
         raise RuntimeError("PDF 파일이 생성되지 않았습니다.")
     return pdf_path

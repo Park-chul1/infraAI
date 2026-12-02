@@ -171,3 +171,11 @@ class ManholeReportTests(unittest.TestCase):
         self.assertIn("(맨홀)균열원주(중)", page)
         self.assertIn("수위", page)
         self.assertIn(">3<", page)
+
+
+class CoordinateTests(unittest.TestCase):
+    def test_coordinates_keep_entered_precision(self):
+        st = state()
+        st["releases"]["v1"]["assets"]["MH-B"].update(lat=37.5102345, lon=127.0203)
+        html = render_release(st, "v1").decode()
+        self.assertIn("위도:37.5102345/경도:127.0203", html)
