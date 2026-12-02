@@ -12,6 +12,19 @@ from .server import make_server
 from .store import Store
 
 
+def _code_thresholds(text):
+    result = {}
+    for part in filter(None, (p.strip() for p in text.split(","))):
+        code, sep, value = part.partition("=")
+        if not sep or not code.strip():
+            raise argparse.ArgumentTypeError(f"코드별 문턱값 형식 오류: {part!r} (예: LP=0.7)")
+        try:
+            result[code.strip()] = float(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"문턱값이 숫자가 아닙니다: {part!r}") from None
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description="infraAI local CCTV review workbench")
     parser.add_argument("--db", type=Path, default=Path.home() / ".local/share/infraai/review.sqlite3")
@@ -25,6 +38,8 @@ def main():
     parser.add_argument("--sample-fps", type=float, default=1.0,
                         help="source frames per second to analyze, 0 for every frame")
     parser.add_argument("--threshold", type=float, default=0.25, help="minimum detector score")
+    parser.add_argument("--code-thresholds", type=_code_thresholds, default=None,
+                        help='per-code minimum scores, e.g. LP=0.7,DS=0.5 (others use --threshold)')
     args = parser.parse_args()
     if args.backup:
         print(backup_database(args.db, args.backup))
@@ -39,7 +54,8 @@ def main():
     args.db.parent.mkdir(parents=True, exist_ok=True)
     with closing(Store(str(args.db))) as store:
         ensure_demo(store)
-        with closing(ModelJobs(store, checkpoint, args.device, args.sample_fps, args.threshold)) as jobs, \
+        with closing(ModelJobs(store, checkpoint, args.device, args.sample_fps, args.threshold,
+                                     args.code_thresholds)) as jobs, \
                 make_server(store, args.port, model_jobs=jobs) as server:
             print(f"infraAI  http://127.0.0.1:{server.server_port}  ({args.db})", flush=True)
             try:

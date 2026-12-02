@@ -105,6 +105,20 @@ class ModelJobTests(unittest.TestCase):
             self.assertEqual(row["evidence"][0]["time_ms"], expected)
             self.assertEqual((row["proposal"]["pts"], row["proposal"]["time_base"]), (pts, str(base)))
 
+    def test_per_code_thresholds_override_the_global_minimum(self):
+        service = self.service(threshold=0.25, code_thresholds={"LP": 0.7})
+        job = {"project_id": "a", "run_id": "run", "media_id": "video", "media_sha256": "a" * 64,
+               "checkpoint_sha256": "b" * 64, "model_version": "fixture"}
+        base = Fraction(1, 30)
+        self.assertIsNone(service._candidate(job, 1, base, {"code": "LP", "bbox": [0, 0, 1, 1], "score": 0.69}))
+        lp = service._candidate(job, 1, base, {"code": "LP", "bbox": [0, 0, 1, 1], "score": 0.71})
+        self.assertEqual(lp["proposal"]["threshold"], 0.7)
+        cl = service._candidate(job, 1, base, {"code": "CL", "bbox": [0, 0, 1, 1], "score": 0.3})
+        self.assertEqual(cl["proposal"]["threshold"], 0.25)
+        self.assertEqual(service.info()["code_thresholds"], {"LP": 0.7})
+        with self.assertRaises(ValueError):
+            ModelJobs(self.store, self.file, code_thresholds={"LP": 1.5})
+
     @unittest.skipUnless(HAS_DECODER, "requires ffmpeg and Pillow")
     def test_vfr_pts_exactly_match_source_and_sampled_frames(self):
         path = self.root / "vfr.mkv"
