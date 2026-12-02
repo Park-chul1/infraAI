@@ -651,6 +651,7 @@ function renderReleases() {
     const actions=[];
     if(["approved","conditional","conditionally_approved"].includes(r.status)){
       const a=node("a","납품 ZIP","button-link");a.href=endpoint+"/releases/"+encodeURIComponent(r.id)+"/export";a.download="";actions.push(a);
+      const report=node("a","조사 보고서","button-link");report.href=endpoint+"/releases/"+encodeURIComponent(r.id)+"/survey-report";report.target="_blank";report.rel="noopener";actions.push(report);
     }
     const profile = Array.from(el("scoring-profile").options || []).find(p => p.value === r.scoring_profile);
     const description = [

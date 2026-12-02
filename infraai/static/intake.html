@@ -17,7 +17,20 @@
     <p id="status" role="status" aria-live="polite">사업을 열거나 새로 만들어 주세요.</p>
     <section id="data-entry" hidden>
       <div class="overview"><strong id="current-project"></strong><span id="counts"></span></div>
-      <nav aria-label="반입 종류"><button type="button" data-tab="source" aria-pressed="true">원본 자료</button><button type="button" data-tab="asset" aria-pressed="false">관로·맨홀</button><button type="button" data-tab="run" aria-pressed="false">영상 주행</button></nav>
+      <nav aria-label="반입 종류"><button type="button" data-tab="info" aria-pressed="false">사업 정보</button><button type="button" data-tab="source" aria-pressed="true">원본 자료</button><button type="button" data-tab="asset" aria-pressed="false">관로·맨홀</button><button type="button" data-tab="run" aria-pressed="false">영상 주행</button></nav>
+      <form class="panel" id="info" hidden>
+        <h2>사업 정보</h2>
+        <p>조사 보고서 머리표에 들어가는 값입니다. 비워 둔 항목은 보고서에서도 빈칸으로 남습니다. 제출한 판본에는 제출 당시의 값이 고정됩니다.</p>
+        <div class="fields">
+          <label>사업명<input name="project_name"></label><label>사업코드<input name="project_code"></label>
+          <label>발주처<input name="client"></label><label>시공자<input name="contractor"></label>
+          <label>사업 시작일<input name="period_start" type="date"></label><label>사업 완료일<input name="period_end" type="date"></label>
+          <label>처리구역<input name="treatment_area"></label><label>배수구역<input name="drainage_area"></label>
+          <label>배수분구<input name="drainage_subarea"></label><label>조사위치<input name="location" placeholder="예: OO시 OO동 일원"></label>
+          <label>조사목적<input name="purpose" placeholder="예: 기존관상태"></label><label>적용 매뉴얼<input name="manual_version" placeholder="예: 2026.1 표준매뉴얼"></label>
+        </div>
+        <button type="submit">사업 정보 저장</button>
+      </form>
       <form class="panel" id="source">
         <h2>원본 자료 등록</h2>
         <p>출처와 판본을 지정한 행 묶음을 보관합니다. 같은 판본의 다른 파일이나 부모 행이 맞지 않는 자료는 충돌 목록에 남습니다.</p>
@@ -46,6 +59,14 @@
           <label>설치 시점<input name="installed_on" placeholder="YYYY 또는 YYYY-MM-DD"></label>
           <label>상류측 맨홀 ID<input name="upstream_node"></label><label>하류측 맨홀 ID<input name="downstream_node"></label>
         </div>
+        <fieldset><legend>보고서 항목 (선택)</legend><div class="fields">
+          <label>구분<input name="facility_class" placeholder="관로 / 암거"></label><label>배수방식<input name="sewer_type" placeholder="오수 / 우수 / 합류"></label>
+          <label>처리구역<input name="treatment_area"></label><label>배수구역<input name="drainage_area"></label>
+          <label>배수분구<input name="drainage_subarea"></label><label>조사위치<input name="location"></label>
+          <label>맨홀종류<input name="manhole_type" placeholder="맨홀만"></label><label>맨홀인버트<input name="invert" placeholder="유 / 무"></label>
+          <label>맨홀크기<input name="size"></label><label>사다리모양<input name="ladder"></label>
+          <label>위도<input name="lat" type="number" step="any"></label><label>경도<input name="lon" type="number" step="any"></label>
+        </div></fieldset>
         <fieldset class="source-ref"><legend>대장 원본 행 (선택)</legend>
           <label>원본 판본<select name="source_version"></select></label><label>원본 표<input name="source_table"></label><label>행 ID<input name="source_row"></label>
         </fieldset>
@@ -61,7 +82,10 @@
           <label>주행 방향<select name="direction"><option value="unknown">미확인</option><option value="forward">순방향 (상류 출발)</option><option value="reverse">역방향 (하류 출발)</option></select></label>
           <label>거리계 끝값 (m)<input name="distance_m" type="number" step="any" placeholder="역주행 음수 원값 허용"></label>
           <label>판독 불가 구간 (m)<input name="unreadable" placeholder="예: [[2,5], [7,9]]" aria-describedby="run-interval-hint"></label>
-          <label>중단 사유 (선택)<input name="stop_reason" placeholder="예: 퇴적물로 진입 중단"></label>
+          <label>중단·미주행 사유 (선택)<input name="stop_reason" placeholder="예: 곡관로, 관침하"></label>
+          <label>미주행 설명 (선택)<input name="incomplete_note"></label>
+          <label>조사자<input name="surveyor"></label><label>조사목적<input name="purpose" placeholder="사업 정보와 다를 때"></label>
+          <label>보고서번호<input name="report_id" placeholder="비우면 조사 회차 ID"></label><label>시공자<input name="contractor" placeholder="사업 정보와 다를 때"></label>
         </div>
         <p id="run-interval-hint">주행 출발점부터 이동한 거리의 [시작, 끝]을 입력하세요. 역방향 주행도 양의 거리로 기록합니다.</p>
         <label class="check"><input name="origin_known" type="checkbox">출발 맨홀에서 거리계 영점을 확인함</label>

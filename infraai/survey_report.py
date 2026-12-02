@@ -139,11 +139,11 @@ def _header(release, info, asset, runs, cov, manholes, grades):
 
     unfilmed = []
     for run in runs:
-        if run.get("incomplete_reason") or run.get("incomplete_note"):
+        if run.get("incomplete_reason") or run.get("stop_reason") or run.get("incomplete_note"):
             label = "상류->하류" if run.get("direction") == "forward" else (
                 "하류->상류" if run.get("direction") == "reverse" else "방향 미확인")
             unfilmed.append(f'<tr><td>{label}</td><td>{_m(abs(run["distance_m"]) if isinstance(run.get("distance_m"), (int, float)) else None)}</td>'
-                            f'<td colspan="2">{_t(run.get("incomplete_reason"))}</td>'
+                            f'<td colspan="2">{_t(run.get("incomplete_reason") or run.get("stop_reason"))}</td>'
                             f'<td colspan="5">{_t(run.get("incomplete_note"))}</td></tr>')
     if not unfilmed:
         unfilmed.append('<tr><td></td><td></td><td colspan="2"></td><td colspan="5"></td></tr>')
