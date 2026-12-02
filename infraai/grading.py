@@ -51,6 +51,49 @@ def _unit_from_position(state, run, obs):
     return str(min(index, last) if last else index)
 
 
+def _fill_series(state, runs, observations, seen, totals):
+    """연속결함: units strictly between a series' start and end get the series' score.
+
+    Field programs add intermediate points so a defect running over several 본 counts in
+    each of them. When the pipe unit length is known we do the same for units that have
+    no point of the series, using the highest score recorded on the series per category.
+    """
+    from .exports import _position
+
+    series = defaultdict(list)
+    for oid, obs in observations.items():
+        run = runs.get(obs.get("run_id"))
+        if run and obs.get("group_id") and obs.get("series_role"):
+            series[(run["asset_id"], run.get("inspection_id") or obs["run_id"], obs["group_id"])].append((oid, obs, run))
+    filled = {}
+    for (asset_id, survey, group), members in sorted(series.items()):
+        roles = {obs["series_role"] for _, obs, _ in members}
+        unit_length = state.get("assets", {}).get(asset_id, {}).get("unit_length_m")
+        if not {"start", "end"} <= roles or not isinstance(unit_length, (int, float)) or unit_length <= 0:
+            continue
+        positions = [_position(state, run, obs) for _, obs, run in members]
+        if any(status != "normalized" for _, status in positions):
+            continue
+        low, high = min(p for p, _ in positions), max(p for p, _ in positions)
+        first = int(round(low / unit_length, 9) // 1) + 1
+        last = int(round(high / unit_length, 9) // 1) + 1
+        covered = set().union(*(_units(obs) or {_unit_from_position(state, run, obs)} for _, obs, run in members))
+        scores = {category: max((obs.get(field) for _, obs, _ in members
+                                 if isinstance(obs.get(field), (int, float)) and not isinstance(obs.get(field), bool)),
+                                default=None) for category, field in CATEGORIES}
+        ids = sorted(oid for oid, _, _ in members)
+        for unit in range(first + 1, last):
+            if str(unit) in covered:
+                continue
+            key = (asset_id, survey, str(unit))
+            seen[key].extend(ids)
+            for category, score in scores.items():
+                if score is not None:
+                    totals[(key, category)]["series:" + group] = max(totals[(key, category)]["series:" + group], score)
+            filled.setdefault(group, []).append(str(unit))
+    return filled
+
+
 def propose_unit_grades(state, profile="manual_202601"):
     if profile not in PROFILES:
         raise ValueError("자동 산정은 2026.1 정부 매뉴얼 프로필만 지원합니다.")
@@ -87,6 +130,7 @@ def propose_unit_grades(state, profile="manual_202601"):
                         raise ValueError(f"{oid}: 점수는 0 이상이어야 합니다.")
                     parent = obs.get("score_parent") or oid
                     totals[(key, category)][parent] += score
+    filled = _fill_series(state, runs, observations, seen, totals)
     rows = []
     for key in sorted(seen):
         row = dict(zip(("asset_id", "inspection_id", "unit_id"), key))
@@ -100,4 +144,4 @@ def propose_unit_grades(state, profile="manual_202601"):
         row["source_locator"] = f"자동 제안 · {profile} · 결함별 점수 최댓값 → 등급 경계 {list(bounds)}"
         rows.append(row)
     return {"scoring_profile": profile, "scored_units": rows, "unassigned_scored_observations": missing_unit,
-            "auto_assigned_units": auto}
+            "auto_assigned_units": auto, "series_filled_units": filled}

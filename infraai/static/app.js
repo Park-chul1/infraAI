@@ -795,6 +795,7 @@ el("propose-grades").addEventListener("click",()=>safely(async()=>{
   el("scored-units").value = JSON.stringify(data.scored_units.map(({structure_score,operation_score,...row})=>row), null, 2);
   scoreFileRequest++; readingScores = false;
   notice("본 "+data.scored_units.length+"개의 등급을 제안했습니다. 검수 후 제출하세요."
+    + (Object.keys(data.series_filled_units||{}).length ? " 연속결함 "+Object.keys(data.series_filled_units).length+"건의 중간 본에 점수를 채웠습니다." : "")
     + (Object.keys(data.auto_assigned_units||{}).length ? " 위치와 본 길이로 본 번호를 정한 관측 "+Object.keys(data.auto_assigned_units).length+"건이 있습니다(이음부 위 결함은 직접 확인)." : "")
     + (data.unassigned_scored_observations.length ? " 본 식별자가 없는 점수 관측 "+data.unassigned_scored_observations.length+"건은 제외했습니다." : ""));
 }));

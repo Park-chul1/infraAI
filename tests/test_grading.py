@@ -80,3 +80,26 @@ class AutoUnitTests(unittest.TestCase):
                  "runs": {"f": {"asset_id": "P", "direction": "forward", "origin_known": True}},
                  "observations": {"a": {"run_id": "f", "distance_m": 1.0, "structure_score": 14}}}
         self.assertEqual(propose_unit_grades(state)["unassigned_scored_observations"], ["a"])
+
+
+class SeriesFillTests(unittest.TestCase):
+    def test_units_between_series_ends_get_the_series_score(self):
+        state = {"assets": {"P": {"kind": "pipe", "length_m": 20, "unit_length_m": 2}},
+                 "runs": {"f": {"asset_id": "P", "direction": "forward", "origin_known": True}},
+                 "observations": {
+                     "s": {"run_id": "f", "distance_m": 1.0, "group_id": "G", "series_role": "start",
+                           "operation_score": 25},
+                     "e": {"run_id": "f", "distance_m": 9.0, "group_id": "G", "series_role": "end",
+                           "operation_score": 10},
+                 }}
+        result = propose_unit_grades(state)
+        self.assertEqual(result["series_filled_units"], {"G": ["2", "3", "4"]})
+        grades = {r["unit_id"]: r["operation_grade"] for r in result["scored_units"]}
+        self.assertEqual(grades, {"1": 3, "2": 3, "3": 3, "4": 3, "5": 2})
+
+    def test_open_series_is_not_extended(self):
+        state = {"assets": {"P": {"kind": "pipe", "length_m": 20, "unit_length_m": 2}},
+                 "runs": {"f": {"asset_id": "P", "direction": "forward", "origin_known": True}},
+                 "observations": {"s": {"run_id": "f", "distance_m": 1.0, "group_id": "G", "series_role": "start",
+                                        "operation_score": 25}}}
+        self.assertEqual(propose_unit_grades(state)["series_filled_units"], {})
