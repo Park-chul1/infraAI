@@ -64,7 +64,7 @@
               <label class="checkbox"><input id="allow-photo" type="checkbox"> 반출 가능한 사진으로 프레임 저장</label>
               <div id="chips" class="chips"></div>
               <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL 또는 이음부이탈" maxlength="80" required list="code-options"><datalist id="code-options"></datalist></label>
-              <div class="form-grid"><label>거리 (m)<input id="distance" type="number" step="any" placeholder="미상"></label>
+              <div class="form-grid"><label>거리 (m)<span class="inline-field"><input id="distance" type="number" step="any" placeholder="미상"><button type="button" class="secondary small" id="estimate-distance" title="같은 영상의 기록된 거리와 주행 총거리로 현재 시각의 거리를 보간합니다">추정</button></span></label>
               <label>등급<input id="grade" maxlength="40" placeholder="미정" list="grade-options"><datalist id="grade-options"><option value="소"><option value="중"><option value="대"></datalist></label></div>
               <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option><option value="status">상태</option></select></label>
               <label>본 식별자<input id="unit" placeholder="예: U-01" maxlength="100"></label></div>

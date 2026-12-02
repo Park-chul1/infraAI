@@ -457,6 +457,33 @@ async function saveObservation() {
   resetEditor(); setLedger("observations"); notice("관측 기록을 저장했습니다.");
 }
 
+function estimateDistance(nowMs) {
+  // Piecewise-linear guess between distances already recorded on this video. The camera
+  // stops and reverses, so this is only a starting value for the reader to correct.
+  const r=run(); if(!r) throw Error("주행을 먼저 선택하세요.");
+  const media=r.media || []; const index=media.findIndex(m=>m.id===mediaId);
+  const anchors=[];
+  if(index===0) anchors.push([0,0]);
+  for (const o of Object.values(state.observations || {})) {
+    if (o.run_id!==runId || typeof o.distance_m!=="number" || o.id===editing) continue;
+    for (const e of o.evidence || []) if (e.media_id===mediaId) anchors.push([e.time_ms,Math.abs(o.distance_m)]);
+  }
+  const duration=media[index]?.duration_ms;
+  if (index===media.length-1 && typeof r.distance_m==="number" && duration) anchors.push([duration,Math.abs(r.distance_m)]);
+  anchors.sort((a,b)=>a[0]-b[0]);
+  if (anchors.length<2) throw Error("추정에는 이 영상에 거리 기록 2개 이상(또는 주행 총거리와 영상 길이)이 필요합니다.");
+  let lo=anchors[0], hi=anchors[anchors.length-1];
+  for (let i=0;i<anchors.length-1;i++) if (anchors[i][0]<=nowMs && nowMs<=anchors[i+1][0]) {lo=anchors[i];hi=anchors[i+1];break;}
+  if (nowMs<lo[0]||nowMs>hi[0]) throw Error("현재 시각이 기록된 거리 범위 밖입니다.");
+  const value = hi[0]===lo[0] ? lo[1] : lo[1]+(hi[1]-lo[1])*(nowMs-lo[0])/(hi[0]-lo[0]);
+  return Math.round(value*100)/100;
+}
+el("estimate-distance").addEventListener("click",()=>safely(async()=>{
+  const value=estimateDistance(Math.round(video.currentTime*1000)||0);
+  el("distance").value=value;
+  notice("추정 거리 "+value+" m를 넣었습니다. 화면의 거리 표시로 확인하세요.");
+}));
+
 function renderInterval() {
   const spans=(state.reviewed_intervals || []).filter(v=>v.run_id===runId && v.media_id===mediaId);
   const sorted=spans.map(v=>[v.start_ms,v.end_ms]).sort((a,b)=>a[0]-b[0]);

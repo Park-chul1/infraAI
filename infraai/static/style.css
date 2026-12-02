@@ -795,3 +795,6 @@ dialog::backdrop {
 .validation-list .issue-error{color:#b42318}
 .validation-list .issue-warning{color:#9a6700}
 .validation-list .issue-info{color:#555}
+.inline-field{display:flex;gap:4px}
+.inline-field input{flex:1;min-width:0}
+button.small{padding:2px 8px;font-size:12px}
