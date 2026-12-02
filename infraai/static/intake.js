@@ -275,6 +275,13 @@ function startIntake() {
       }
     }
     for (const name of ["lat","lon"]) { const n = number(f, name); if (n !== null) payload[name] = n; }
+    for (const name of ["structure_grade","operation_grade"]) {
+      const n = number(f, name);
+      if (n === null) continue;
+      if (kind !== "manhole") throw new Error("관로 등급은 본별 등급으로 산정합니다. 상태등급 칸은 맨홀에만 입력하세요.");
+      if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error("맨홀 상태등급은 1~5의 정수입니다.");
+      payload[name] = n;
+    }
     if (kind === "manhole" && payload.length_m || kind === "pipe" && payload.depth_m) throw new Error("연장은 관로, 깊이는 맨홀에 입력하세요.");
     if (payload.shape === "circular" && (payload.width_mm || payload.height_mm) || payload.shape === "box" && payload.diameter_mm)
       throw new Error("단면 종류와 치수 단위를 확인하세요.");

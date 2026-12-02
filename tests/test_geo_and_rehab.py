@@ -64,3 +64,15 @@ class OverallTests(unittest.TestCase):
         self.assertEqual((rows["조사 관로 수"], rows["조사 맨홀 수"], rows["관 연장 합계(m)"]), (1, 1, 25))
         self.assertEqual(rows["최고 본 등급 4등급 관로 수"], 1)
         self.assertEqual(rows["미완주 관로 수"], 1)
+
+
+class ManholeGradeInputTests(unittest.TestCase):
+    def test_grades_only_on_manholes_as_integers(self):
+        from infraai.assets import save_asset
+        st = {}
+        save_asset(st, {"id": "M", "kind": "manhole", "structure_grade": 3, "operation_grade": 1})
+        for bad in ({"id": "P", "kind": "pipe", "structure_grade": 2},
+                    {"id": "M2", "kind": "manhole", "structure_grade": 6},
+                    {"id": "M3", "kind": "manhole", "operation_grade": 2.5}):
+            with self.assertRaises(ValueError):
+                save_asset(st, bad)
