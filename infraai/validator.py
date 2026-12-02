@@ -46,7 +46,8 @@ def validate_coding(state):
             issues.append(_issue("warning", obs, f"등급 표기 '{grade}'가 소/중/대 또는 1~5가 아닙니다."))
         if obs.get("clock_from") is None and not obs.get("quadrant"):
             issues.append(_issue("warning", obs, "시계방향 또는 사분면이 없습니다."))
-        if obs.get("series_role") is None and obs.get("unit_id") is None and not obs.get("unit_ids"):
+        if (obs.get("series_role") is None and obs.get("unit_id") is None and not obs.get("unit_ids")
+                and not asset.get("unit_length_m")):
             issues.append(_issue("info", obs, "본 번호가 없어 본별 등급 제안에서 제외됩니다."))
     for (run_id, code), rows in seen.items():
         rows.sort(key=lambda r: r[0])
