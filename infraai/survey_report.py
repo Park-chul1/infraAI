@@ -271,6 +271,57 @@ svg.pipe .arrow{font-size:10px;fill:#3b78d8}
 """
 
 
+MANHOLE_TITLE = "맨홀 현황 조사 보고서"
+
+
+def _manhole_pages(release, release_id, info, asset, inspection_id, runs):
+    """Vertical manhole survey: same sheet family, depth from the cover instead of travel distance."""
+    runs.sort(key=lambda r: r["id"])
+    dates = ", ".join(sorted({r["surveyed_on"] for r in runs if r.get("surveyed_on")}))
+    surveyors = ", ".join(dict.fromkeys(r["surveyor"] for r in runs if r.get("surveyor")))
+    depth = asset.get("depth_m")
+    deepest = max((abs(r["distance_m"]) for r in runs if isinstance(r.get("distance_m"), (int, float))), default=None)
+    g = lambda key: _t(asset.get(key)) or "미산정"
+    stop = "; ".join(_t(r.get("incomplete_reason") or r.get("stop_reason")) for r in runs
+                     if r.get("incomplete_reason") or r.get("stop_reason"))
+    header = f'''<table class="hdr">
+<colgroup><col style="width:12%"><col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:12%"><col style="width:13%"><col style="width:12%"><col style="width:13%"></colgroup>
+<tr><th>사업명</th><td colspan="5">{_t(info.get("project_name"))}</td><th>맨홀번호</th><td class="big">{_t(asset.get("id"))}</td></tr>
+<tr><th>발주처</th><td colspan="3">{_t(info.get("client"))}</td><th>조사일자</th><td>{_t(dates)}</td><th>조사자</th><td>{_t(surveyors)}</td></tr>
+<tr><th>조사위치</th><td colspan="7">{_t(asset.get("location") or info.get("location"))}</td></tr>
+<tr class="sub"><th>맨홀종류</th><th>맨홀재질</th><th>맨홀깊이</th><th>최종조사깊이</th><th>인버트</th><th>크기</th><th>사다리모양</th><th>좌표</th></tr>
+<tr class="c"><td>{_t(asset.get("manhole_type"))}</td><td>{_t(asset.get("material"))}</td><td>{_m(depth, "미측정")}</td>
+<td>{_m(deepest, "미기록")}</td><td>{_t(asset.get("invert"))}</td><td>{_t(asset.get("size"))}</td><td>{_t(asset.get("ladder"))}</td>
+<td>{_t(asset.get("lat")) or "미측정"}/{_t(asset.get("lon")) or "미측정"}</td></tr>
+<tr><th colspan="2">맨홀 구조적 상태등급</th><td colspan="2">{g("structure_grade")}</td><th colspan="2">맨홀 운영적 상태등급</th><td colspan="2">{g("operation_grade")}</td></tr>
+<tr><th colspan="2">조사중단 사유</th><td colspan="6">{stop}</td></tr>
+</table>'''
+    items = _ordered_items(release, asset, runs)
+    for item in items:
+        item["distance_text"] = "깊이 " + _m(item["distance"], "미상")
+    chunks = [items[i:i + PHOTOS_PER_PAGE] for i in range(0, len(items), PHOTOS_PER_PAGE)] or [[]]
+    pages = []
+    for number, chunk in enumerate(chunks, start=1):
+        row_h, top = 115, 20
+        height = top + 5 * row_h + 34
+        for index, item in enumerate(chunk):
+            item["y"] = top + (index // 2) * row_h + (index % 2) * 34 + 38
+        cells = "".join(
+            f'<div class="ph" data-observation="{escape(i["observation_id"])}">'
+            + (f'<img src="{i["photo"]}" alt="">' if i["photo"] else
+               f'<div class="none">사진 미첨부<br>{escape(i["time"] or "영상 시각 없음")}</div>')
+            + f'<div class="cap">{escape(i["caption"].replace("(관로)", "(맨홀)"))}'
+            + (f' [{i["time"]}]' if i["time"] else "") + "</div></div>" for i in chunk)
+        svg = _schematic(chunk, depth, "뚜껑", "바닥", height=height).replace("상류맨홀: ", "지표·").replace("하류맨홀: ", "").replace("전체거리:", "전체깊이:")
+        pages.append(
+            f'<section class="page"><h1>{MANHOLE_TITLE}</h1>{header}<div class="body">{svg}'
+            f'<div class="photos">{cells}</div></div>'
+            f'<div class="foot"><span>{escape(release_id)} · 승인 {escape(str(release.get("approved_by")))} '
+            f'{escape(str(release.get("approved_at")))}</span><span>{escape(asset["id"])} · {number}/{len(chunks)}</span></div>'
+            f'</section>')
+    return pages
+
+
 def render_release(state, release_id):
     """Return the whole report (all pipes and inspections in the release) as HTML bytes."""
     release = _approved(state, release_id)
@@ -282,7 +333,8 @@ def render_release(state, release_id):
     for (asset_id, inspection_id), runs in sorted(by_section.items()):
         asset = {"id": asset_id, **release["assets"].get(asset_id, {})}
         if asset.get("kind") == "manhole":
-            continue  # manhole-only surveys use a separate sheet; not part of this format
+            pages.extend(_manhole_pages(release, release_id, info, asset, inspection_id, runs))
+            continue
         runs.sort(key=lambda r: ({"forward": 0, "reverse": 1}.get(r.get("direction"), 2), r["id"]))
         nodes = [asset.get("upstream_node"), asset.get("downstream_node")]
         manholes = [release["assets"].get(n, {}) if n else {} for n in nodes]
@@ -310,7 +362,7 @@ def render_release(state, release_id):
                 f'{escape(str(release.get("approved_at")))}</span><span>{escape(asset_id)} · {number}/{len(chunks)}</span></div>'
                 f'</section>')
     if not pages:
-        raise ValueError("보고서로 출력할 관로 조사가 없습니다.")
+        raise ValueError("보고서로 출력할 관로·맨홀 조사가 없습니다.")
     return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
             f'<title>{TITLE} · {escape(release_id)}</title><style>{CSS}</style></head><body>'
             + "".join(pages) + "</body></html>").encode()

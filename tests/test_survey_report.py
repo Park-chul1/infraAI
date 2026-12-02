@@ -148,3 +148,26 @@ class FieldItemTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             save_observation(st, {"id": "p", "run_id": "r", "actor": "a", "code": "x", "defect_depth_m": "deep",
                                   "evidence": [{"media_id": "m", "time_ms": 10}]})
+
+
+class ManholeReportTests(unittest.TestCase):
+    def test_manhole_survey_gets_its_own_page_with_depth_axis(self):
+        st = state()
+        rel = st["releases"]["v1"]
+        rel["assets"]["MH-A"].update(depth_m=2.4, structure_grade=3)
+        rel["runs"]["mh"] = {"id": "mh", "asset_id": "MH-A", "inspection_id": "S1", "direction": "forward",
+                             "origin_known": True, "distance_m": 2.1, "unreadable": [],
+                             "media": [{"id": "mm", "filename": "mm.mp4", "duration_ms": 60000}],
+                             "surveyed_on": "2026-11-18", "surveyor": "조사자B", "incomplete_reason": "수위"}
+        rel["observations"]["m1"] = {"id": "m1", "run_id": "mh", "actor": "판독자", "code": "균열원주", "grade": "중",
+                                     "distance_m": 1.2, "evidence": [{"media_id": "mm", "time_ms": 12000}]}
+        html = render_release(st, "v1").decode().replace("\n", "")
+        self.assertIn("하수관로 현황 조사 보고서", html)
+        self.assertIn("맨홀 현황 조사 보고서", html)
+        page = html[html.index("맨홀 현황 조사 보고서"):]
+        self.assertIn("2.40m", page)   # register depth
+        self.assertIn("2.10m", page)   # deepest surveyed point
+        self.assertIn("깊이 1.20m", page)
+        self.assertIn("(맨홀)균열원주(중)", page)
+        self.assertIn("수위", page)
+        self.assertIn(">3<", page)
