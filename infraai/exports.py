@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
+from .xlsx import workbook
+
 
 OUTPUT_PROFILE = "infraai-public-review/1"
 SCORE_PROFILES = {
@@ -106,6 +108,51 @@ def _ordered(groups):
     return [groups[k] for k in sorted(groups)]
 
 
+DIRECTION_LABELS = {"forward": "정주행", "reverse": "역주행"}
+POSITION_STATUS_LABELS = {
+    "normalized": "확정",
+    "direction_unknown": "주행방향 미확인",
+    "origin_unknown": "거리계 영점 미확인",
+    "length_unknown": "기준 연장 미확인",
+    "distance_missing": "거리 없음",
+    "out_of_range": "연장 범위 밖·부호 확인 필요",
+}
+
+
+def _position(release, run, obs):
+    """Place an observation on the pipe's upstream→downstream axis.
+
+    Field programs sort 정·역주행 rows by entering the run direction and the counter
+    distance. We follow the same rule used for coverage: a forward run measures from
+    the start node, a reverse run from the far node, using the length recorded with the
+    run. Anything not provable from the frozen release stays unresolved rather than
+    being guessed, and the raw counter distance is always kept alongside.
+    """
+    direction = run.get("direction")
+    if direction not in DIRECTION_LABELS:
+        return None, "direction_unknown"
+    if not run.get("origin_known"):
+        return None, "origin_unknown"
+    asset = release["assets"].get(run["asset_id"], {})
+    fallback = asset.get("depth_m") if asset.get("kind") == "manhole" else asset.get("length_m")
+    length = run.get("reference_length_m", fallback)
+    distance = obs.get("distance_m")
+    if type(distance) not in (int, float):
+        return None, "distance_missing"
+    if type(length) not in (int, float) or length <= 0:
+        return None, "length_unknown"
+    if not 0 <= distance <= length:
+        return None, "out_of_range"
+    return (round(length - distance, 3) if direction == "reverse" else distance), "normalized"
+
+
+def _sort_key(row):
+    """Stable report order: pipe, survey, resolved position, then unresolved rows."""
+    resolved = row["position_m"] is not None
+    return (row["asset_id"], row["inspection_id"], not resolved, row["position_m"] if resolved else 0,
+            row["status_record"], row["observation_id"])
+
+
 def _project(state, release_id):
     from .assets import coverage
 
@@ -163,11 +210,15 @@ def _project(state, release_id):
         row = {k: obs.get(k) for k in ("revision", "actor", "code", "category", "grade", "distance_m",
                                         "clock_from", "clock_to", "group_id", "series_role", "unit_id", "notes",
                                         "rule_version", "raw_distance", "mapping_status", "candidate_id")}
+        position, position_status = _position(r, run, obs)
         row.update(observation_id=oid, run_id=rid, asset_id=aid, inspection_id=survey, report_id=report,
-                   physical_group_key=group_key, status_record=is_status, unit_ids=sorted(unit_ids))
+                   physical_group_key=group_key, status_record=is_status, unit_ids=sorted(unit_ids),
+                   direction=run.get("direction") or "unknown", position_m=position,
+                   position_status=position_status)
         observations.append(row)
         code_counts[(report, aid, survey, str(obs.get("rule_version") or ""), str(obs["code"]),
                      str(obs.get("grade") if obs.get("grade") is not None else ""))].append(oid)
+    observations.sort(key=_sort_key)
     for bucket in list(assets.values()) + list(reports.values()) + list(units.values()):
         bucket["observation_count"] = len(bucket["observation_ids"])
         bucket["physical_group_keys"] = sorted(bucket["physical_group_keys"])
@@ -181,6 +232,7 @@ def _project(state, release_id):
     summary.update(sections=sections, by_code=codes, release_revision=r.get("revision"), review_gap_count=len(r.get("review_gaps", [])), project_id=state["project_id"], release_id=release_id, profile_version=OUTPUT_PROFILE,
                    snapshot_sha256=_sha(_json(r).encode()), observation_count=len(observations),
                    physical_defect_count=len(groups), status_observation_count=sum(o["status_record"] for o in observations),
+                   unresolved_position_count=sum(o["position_status"] != "normalized" for o in observations),
                    unconfirmed_group_observation_count=sum(bool(o["group_id"] and o["group_id"] not in confirmed)
                                                           for o in observations if not o["status_record"]),
                    assets=_ordered(assets), reports=_ordered(reports), units=_ordered(units), scoring=_scoring(r))
@@ -286,24 +338,79 @@ def _report(summary, rows, evidence):
         by_obs[ref["observation_id"]].append(text)
     body = []
     for row in rows:
-        values = (row["report_id"], row["asset_id"], row["run_id"], row["observation_id"], row["code"],
-                  row["grade"], row["distance_m"], row["notes"])
+        values = (row["report_id"], row["asset_id"], DIRECTION_LABELS.get(row["direction"], "미확인"),
+                  row["run_id"], row["observation_id"], row["code"], row["grade"], row["distance_m"],
+                  row["position_m"] if row["position_m"] is not None
+                  else POSITION_STATUS_LABELS[row["position_status"]], row["notes"])
         cells = "".join(f"<td>{_display(v)}</td>" for v in values)
         body.append("<tr>" + cells + "<td>" + "<br>".join(by_obs[row["observation_id"]]) + "</td></tr>")
     title = f'승인 판독 보고서 · {_display(summary["release_id"])}'
     status = "승인" if summary["status"] == "approved" else "조건부 승인"
     head = "".join(f"<th>{label}</th>" for label in
-                   ("보고서", "시설", "주행", "관측", "코드", "등급", "거리(m)", "비고", "증거"))
+                   ("보고서", "시설", "방향", "주행", "관측", "코드", "등급", "주행거리(m)", "상류기준 위치(m)", "비고", "증거"))
     return (f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>{title}</title>'
             '<style>body{font:16px/1.45 system-ui;margin:3vw;color:#163638}table{border-collapse:collapse}'
-            'th,td{border:1px solid #adc6c3;padding:.45em;text-align:left}th{background:#edf5f2}a{color:#145a65}</style>'
+            'th,td{border:1px solid #adc6c3;padding:.45em;text-align:left}th{background:#edf5f2}a{color:#145a65}'
+            '@media print{body{margin:0;font-size:10pt}table{width:100%}tr{break-inside:avoid}'
+            'thead{display:table-header-group}a{color:inherit;text-decoration:none}}</style>'
             f'<h1>{title}</h1><p>{status} · 검수자 {_display(summary["approved_by"])} · '
             f'{_display(summary["approved_at"])}<br>사유 {_display(summary["reason"])}</p>'
             f'<p>관측 {summary["observation_count"]}행 · 물리 결함 {summary["physical_defect_count"]}개소 · '
-            f'상태 기록 {summary["status_observation_count"]}행</p>'
+            f'상태 기록 {summary["status_observation_count"]}행 · 위치 미확정 {summary["unresolved_position_count"]}행</p>'
+            '<p>행은 관로·조사별로 상류 기준 위치 순서입니다. 역주행 거리는 주행 당시 기준 연장에서 뺀 값이며, '
+            '원래 주행거리는 그대로 함께 표시합니다. 위치를 확정할 수 없는 행은 사유와 함께 끝에 둡니다.</p>'
             f'<table><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
             '<p><a href="summary.json">조사·본별 집계와 산출 근거</a> · '
             '<a href="manifest.json">파일 해시 목록</a></p></html>').encode()
+
+
+def _anomaly_workbook(summary, observations, evidence):
+    """Excel 이상항목 집계표: the spreadsheet half of the usual delivery pair."""
+    defects = [o for o in observations if not o["status_record"]]
+    by_code = defaultdict(lambda: {"rows": 0, "groups": set(), "assets": set()})
+    for o in defects:
+        key = (o["report_id"], o["asset_id"], o["inspection_id"], str(o["code"]),
+               "" if o["grade"] is None else str(o["grade"]))
+        by_code[key]["rows"] += 1
+        by_code[key]["groups"].add(o["physical_group_key"])
+        by_code[key]["assets"].add(o["asset_id"])
+    tally = [[*k[:4], int(k[4]) if k[4].isdigit() else k[4], v["rows"], len(v["groups"])]
+             for k, v in sorted(by_code.items())]
+    times = defaultdict(list)
+    for ref in evidence:
+        if ref["availability"] != "withheld":
+            times[ref["observation_id"]].append(f'{ref["media_id"]}@{ref["time_ms"] / 1000:.3f}s'
+                                                + (f' ({ref["photo_path"]})' if ref["photo_path"] else ""))
+    detail = [[o["report_id"], o["asset_id"], o["inspection_id"], DIRECTION_LABELS.get(o["direction"], "미확인"),
+               o["run_id"], o["observation_id"], o["code"], o["grade"], o["category"],
+               o["raw_distance"], o["distance_m"], o["position_m"], POSITION_STATUS_LABELS[o["position_status"]],
+               o["clock_from"], o["clock_to"], o["group_id"], o["notes"], " · ".join(times[o["observation_id"]])]
+              for o in observations]
+    sections = [[s["asset_id"], s["inspection_id"], s["length_m"], s["travel_m"], s["filmed_m"], s["readable_m"],
+                 s["unfilmed_m"], s["unreadable_m"], s["overlap_m"],
+                 {True: "완료", False: "미완료"}.get(s["complete"], "확인 필요"), ", ".join(s["uncertain_runs"])]
+                for s in summary["sections"]]
+    unresolved = [[o["asset_id"], o["inspection_id"], o["run_id"], o["observation_id"], o["code"],
+                   o["raw_distance"], o["distance_m"], POSITION_STATUS_LABELS[o["position_status"]]]
+                  for o in observations if o["position_status"] != "normalized"]
+    info = [["사업", summary["project_id"]], ["납품 판본", summary["release_id"]],
+            ["상태", "승인" if summary["status"] == "approved" else "조건부 승인"],
+            ["검수자", summary["approved_by"]], ["승인 시각", summary["approved_at"]],
+            ["조건·사유", summary["reason"]], ["출력 프로필", summary["profile_version"]],
+            ["승인본 SHA-256", summary["snapshot_sha256"]], ["관측 행", summary["observation_count"]],
+            ["물리 결함 개소", summary["physical_defect_count"]],
+            ["위치 미확정 행", summary["unresolved_position_count"]],
+            ["주의", "공개 참조 프로필 출력이며 발주처 고유 양식과의 셀 일치는 별도 검증 대상입니다."]]
+    return workbook([
+        ("개요", ["항목", "값"], info),
+        ("이상항목집계", ["보고서", "시설", "조사", "이상항목", "등급", "관측 행", "물리 결함 개소"], tally),
+        ("관측상세", ["보고서", "시설", "조사", "방향", "주행", "관측", "이상항목", "등급", "분류", "원문 거리",
+                   "주행거리(m)", "상류기준 위치(m)", "위치 상태", "시계 시작", "시계 끝", "연속결함", "비고",
+                   "근거 영상 시각"], detail),
+        ("조사범위", ["시설", "조사", "연장(m)", "주행 합계(m)", "촬영(m)", "판독가능(m)", "미촬영(m)",
+                  "판독불가(m)", "중복(m)", "완주", "확인 필요 주행"], sections),
+        ("위치미확정", ["시설", "조사", "주행", "관측", "이상항목", "원문 거리", "주행거리(m)", "사유"], unresolved),
+    ])
 
 
 def export_release(state, release_id):
@@ -313,7 +420,8 @@ def export_release(state, release_id):
     files["report.html"] = _report(summary, observations, evidence)
     tables = {
         "observations": (observations, ["observation_id", "revision", "asset_id", "inspection_id", "report_id", "unit_id",
-            "run_id", "unit_ids", "code", "category", "grade", "raw_distance", "distance_m", "clock_from", "clock_to",
+            "run_id", "unit_ids", "code", "category", "grade", "direction", "raw_distance", "distance_m",
+            "position_m", "position_status", "clock_from", "clock_to",
             "series_role", "group_id", "rule_version", "mapping_status", "candidate_id",
             "physical_group_key", "actor", "notes"]),
         "groups": (groups, ["group_key", "asset_id", "inspection_id", "group_id", "observation_ids", "codes"]),
@@ -335,6 +443,7 @@ def export_release(state, release_id):
     }
     for name, (rows, fields) in tables.items():
         files[name + ".csv"] = _csv(rows, fields)
+    files["anomaly-summary.xlsx"] = _anomaly_workbook(summary, observations, evidence)
     files["summary.json"] = (_json(summary) + "\n").encode()
     files["records.json"] = (_json({"observations": observations, "groups": groups, "evidence": evidence}) + "\n").encode()
     files["README.txt"] = (
@@ -343,6 +452,8 @@ def export_release(state, release_id):
         "reports.csv → observation_ids → observations.csv → evidence.csv 순서로 원행을 찾습니다.\n"
         "external_reference는 승인 환경에서 원본 파일을 연결해야 하며, withheld는 반출하지 않은 근거입니다.\n"
         "bundled_synthetic은 ZIP에 포함된 합성 영상입니다. photo_path가 있으면 동봉된 캡처입니다.\n"
+        "anomaly-summary.xlsx는 이상항목 집계·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
+        "report.html은 브라우저 인쇄에서 PDF로 저장할 수 있습니다. 발주처 고유 양식은 별도 검증 대상입니다.\n"
         "grades.csv는 검수자가 출처를 지정한 본별 등급만 담습니다. 미산정은 0등급이 아닙니다.\n"
         "숫자처럼 보이는 식별자와 원문은 records.json에서 확인하세요. CSV는 텍스트 열로 가져오세요.\n"
         "각 파일 바이트의 SHA-256을 manifest.json의 files와 비교해 무결성을 확인할 수 있습니다.\n"

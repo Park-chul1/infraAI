@@ -13,6 +13,7 @@
 | 정부 기준·국내 과업·공개 DB | [기준 판본](public-reference-profile.md) · [발주 근거](public-evidence.md) · [조사 DB](public-inspection-dataset.md) | 각 문서의 확인 시점과 관할 적용 조건 참조 |
 | 점수·범위 결정과 수기 기준본 | [검산 사례](reference-case.md) · [착수 판단표](scope-decision.md) | 합성 통과와 실사 인수를 분리 |
 | 판독·저장·납품 인수시험 | [편집기 시험](../editor-acceptance.md) · [납품 시험](../piperepair-field-workflow.md) | UI·실제 양식 시험은 참조 알고리즘 단위 시험과 별도 |
+| 강점·약점·상용화 허들과 다음 우선순위 | [상용화 준비도 점검](commercial-readiness.md) | 2026-12-02 점검; 실사 검증 전 판단 |
 | 현재 실행되는 프로그램 | [로컬 프로토타입](../local-prototype.md) · [infraai](../../infraai) | JSON 판본을 SQLite에 저장하는 현재 앱; 새 참조 SQL로 교체하지 않음 |
 
 설계를 바꿀 때는 관련 매핑·합성 기대값·테스트를 같은 PR에서 검토한다. 고객 DB, 실제 CCTV와 보고서, 메일 원문은 Git에 넣지 않고 익명 근거 ID만 남긴다. 참고 패키지를 별도 정본으로 계속 편집하지 않고 이 목록에서 연결된 Git 문서를 갱신한다.
