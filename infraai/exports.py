@@ -374,7 +374,8 @@ def _anomaly_workbook(summary, observations, evidence):
         by_code[key]["rows"] += 1
         by_code[key]["groups"].add(o["physical_group_key"])
         by_code[key]["assets"].add(o["asset_id"])
-    tally = [[*k, v["rows"], len(v["groups"])] for k, v in sorted(by_code.items())]
+    tally = [[*k[:4], int(k[4]) if k[4].isdigit() else k[4], v["rows"], len(v["groups"])]
+             for k, v in sorted(by_code.items())]
     times = defaultdict(list)
     for ref in evidence:
         if ref["availability"] != "withheld":
