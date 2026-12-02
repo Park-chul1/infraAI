@@ -18,6 +18,7 @@ RunPod에서 학습한 RT-DETRv2의 검토 후보를 보려면 작업대에서 *
 | 공개 자료로 바로 검산하는 항목 | [정부 판본별 기준](docs/planning/public-reference-profile.md) · [국내 발주 5건](docs/planning/public-evidence.md) · [지방정부 조사 DB 실측](docs/planning/public-inspection-dataset.md) · [점수 검산](docs/planning/reference-case.md) |
 | 일정, 역할, 구현 경계, 착수·종료 조건 | [개발 계획](docs/development-plan.md) |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
+| 기존 제품 대비 기능 격차와 이번에 메운 기능 | [기능 격차 점검](docs/planning/feature-gap.md) |
 | PipeRepair·해외 제품·국내 공공서식, 89개 원본 열, 기능 요구사항 FR01~08 | [조사와 필드 근거](docs/research-handoff.md) |
 | 실제 프로그램에서 빠졌던 납품 항목과 인수시험 | [카페 8건·영상 3편과 출력 시험](docs/piperepair-field-workflow.md) · [편집기 저장·오류 복구 시험](docs/editor-acceptance.md) |
 | 담당 에이전트가 받을 입력·작업 범위·검증 예시 | [작업 명세](docs/work-items.json) · [Jira 키 대응표](docs/jira-index.md) |
