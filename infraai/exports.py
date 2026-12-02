@@ -391,6 +391,25 @@ def _rehab_rows(summary, observations):
     return rows, pipes
 
 
+def _overall_rows(summary, per_pipe):
+    """사업 총괄: pipe count, lengths and the distribution of each pipe's worst reviewed grade."""
+    num = lambda v: v if isinstance(v, (int, float)) else 0
+    rows = [["조사 관로 수", len(per_pipe)],
+            ["관 연장 합계(m)", round(sum(num(r[2]) for r in per_pipe), 2)],
+            ["총주행거리 합계(m)", round(sum(num(r[3]) for r in per_pipe), 2)],
+            ["미주행거리 합계(m)", round(sum(num(r[4]) for r in per_pipe), 2)],
+            ["미완주 관로 수", sum(r[5] != "완주" for r in per_pipe)],
+            ["물리 결함 개소", summary["physical_defect_count"]]]
+    worst = {}
+    for u in summary["scoring"]["units"]:
+        key = (u["asset_id"], u["inspection_id"])
+        worst[key] = max(worst.get(key, 0), u["structure_grade"], u["operation_grade"])
+    for grade in range(1, 6):
+        rows.append([f"최고 본 등급 {grade}등급 관로 수", sum(v == grade for v in worst.values())])
+    rows.append(["등급 미산정 관로 수", sum((r[0], r[1]) not in worst for r in per_pipe)])
+    return rows
+
+
 def _pipe_properties(summary, observations):
     worst, defects = {}, defaultdict(set)
     for u in summary["scoring"]["units"]:
@@ -449,6 +468,7 @@ def _anomaly_workbook(summary, observations, evidence):
                          float(g["structure_grade"]) if g else "미산정",
                          float(g["operation_grade"]) if g else "미산정"])
     rehab, rehab_pipes = _rehab_rows(summary, observations)
+    overall = _overall_rows(summary, per_pipe)
     info = [["사업", summary["project_id"]], ["납품 판본", summary["release_id"]],
             ["상태", "승인" if summary["status"] == "approved" else "조건부 승인"],
             ["검수자", summary["approved_by"]], ["승인 시각", summary["approved_at"]],
@@ -468,6 +488,7 @@ def _anomaly_workbook(summary, observations, evidence):
         ("조사범위", ["시설", "조사", "연장(m)", "주행 합계(m)", "촬영(m)", "판독가능(m)", "미촬영(m)",
                   "판독불가(m)", "중복(m)", "완주", "확인 필요 주행"], sections),
         ("위치미확정", ["시설", "조사", "주행", "관측", "이상항목", "원문 거리", "주행거리(m)", "사유"], unresolved),
+        ("사업총괄", ["구분", "값"], overall),
         ("보수검토", ["관로", "조사", "본", "구조등급", "운영등급", "검토구분", "이상항목", "관측", "보수공법(검토자 기입)"],
          rehab),
         ("관로별보수", ["관로", "조사", "등급 산정 본 수", "검토 대상 본 수", "대상 비율(%)", "긴급 검토 본 수"],
