@@ -67,12 +67,12 @@ class OverallTests(unittest.TestCase):
 
 
 class ManholeGradeInputTests(unittest.TestCase):
-    def test_grades_only_on_manholes_as_integers(self):
+    def test_grades_are_integers_one_to_five(self):
         from infraai.assets import save_asset
         st = {}
         save_asset(st, {"id": "M", "kind": "manhole", "structure_grade": 3, "operation_grade": 1})
-        for bad in ({"id": "P", "kind": "pipe", "structure_grade": 2},
-                    {"id": "M2", "kind": "manhole", "structure_grade": 6},
+        save_asset(st, {"id": "P", "kind": "pipe", "structure_grade": 2})  # register's prior grade
+        for bad in ({"id": "M2", "kind": "manhole", "structure_grade": 6},
                     {"id": "M3", "kind": "manhole", "operation_grade": 2.5}):
             with self.assertRaises(ValueError):
                 save_asset(st, bad)

@@ -64,8 +64,8 @@ def save_asset(state, payload):
             raise ValueError(f"{name} must be positive when known")
     for name in ("structure_grade", "operation_grade"):
         value = row.get(name)
-        if value is not None and (kind != "manhole" or type(value) is not int or not 1 <= value <= 5):
-            raise ValueError(f"{name}은 맨홀에만 1~5 정수로 입력합니다.")
+        if value is not None and (type(value) is not int or not 1 <= value <= 5):
+            raise ValueError(f"{name}은 1~5 정수로 입력합니다.")
     for name in ("installed_on", "completed_on"):
         _date(row.get(name), name)
     for name in ("upstream_node", "downstream_node"):
