@@ -798,3 +798,4 @@ dialog::backdrop {
 .inline-field{display:flex;gap:4px}
 .inline-field input{flex:1;min-width:0}
 button.small{padding:2px 8px;font-size:12px}
+.shortcut-help{font-size:11px;margin:4px 0}

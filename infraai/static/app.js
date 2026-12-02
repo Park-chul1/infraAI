@@ -849,3 +849,25 @@ el("code").addEventListener("change", () => {
   if (facility === "상태" && !el("category").value) el("category").value = "status";
 });
 renderCodeOptions();
+
+// Reading shortcuts (field programs are driven from the keyboard while the video plays).
+// Ignored while typing in a field, except Ctrl/Cmd+Enter which saves the observation.
+document.addEventListener("keydown",e=>{
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if ((e.ctrlKey||e.metaKey) && e.key==="Enter") {
+    if (el("observation-form").offsetParent!==null) { e.preventDefault(); el("observation-form").requestSubmit(); }
+    return;
+  }
+  if (typing || e.altKey || e.ctrlKey || e.metaKey || !video.src) return;
+  if (e.key===" ") { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
+    e.preventDefault();
+    const sign=e.key==="ArrowLeft"?-1:1;
+    if (e.shiftKey) video.currentTime=Math.max(0,Math.min(video.duration||0,video.currentTime+sign*5));
+    else if (!el("prev-frame").disabled) stepFrame(sign);
+    else video.currentTime=Math.max(0,video.currentTime+sign*0.1);
+  }
+  else if (e.key==="c" || e.key==="C") { e.preventDefault(); el("capture").click(); }
+  else if (e.key==="d" || e.key==="D") { e.preventDefault(); el("estimate-distance").click(); }
+  else if (e.key==="/") { e.preventDefault(); el("code").focus(); }
+});
