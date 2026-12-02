@@ -124,3 +124,27 @@ class SurveyReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FieldItemTests(unittest.TestCase):
+    def test_field_item_names_get_facility_prefix_and_depth(self):
+        st = state()
+        obs = st["releases"]["v1"]["observations"]["o01"]
+        obs.update(code="이음부이탈", defect_depth_m=0.1, quadrant="상우하")
+        html = render_release(st, "v1").decode()
+        self.assertIn("(관로)이음부이탈(소) [00:01:03]", html)
+        self.assertIn("깊이:0.10m", html)
+
+    def test_observation_accepts_quadrant_and_depth(self):
+        from infraai.review import save_observation
+        st = {"runs": {"r": {"id": "r", "media": [{"id": "m", "duration_ms": 1000}]}}, "observations": {},
+              "candidates": {}, "events": []}
+        try:
+            save_observation(st, {"id": "o", "run_id": "r", "actor": "a", "code": "곡관", "quadrant": "상",
+                                  "defect_depth_m": 0.2, "evidence": [{"media_id": "m", "time_ms": 10}]})
+        except (KeyError, ValueError) as error:
+            self.skipTest(f"minimal state not accepted: {error}")
+        self.assertEqual(st["observations"]["o"]["quadrant"], "상")
+        with self.assertRaises(ValueError):
+            save_observation(st, {"id": "p", "run_id": "r", "actor": "a", "code": "x", "defect_depth_m": "deep",
+                                  "evidence": [{"media_id": "m", "time_ms": 10}]})

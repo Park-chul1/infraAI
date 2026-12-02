@@ -63,16 +63,18 @@
               <button class="capture-button" type="button" id="capture">현재 프레임 연결</button>
               <label class="checkbox"><input id="allow-photo" type="checkbox"> 반출 가능한 사진으로 프레임 저장</label>
               <div id="chips" class="chips"></div>
-              <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL" maxlength="80" required></label>
+              <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL 또는 이음부이탈" maxlength="80" required list="code-options"><datalist id="code-options"></datalist></label>
               <div class="form-grid"><label>거리 (m)<input id="distance" type="number" step="any" placeholder="미상"></label>
-              <label>등급<input id="grade" maxlength="40" placeholder="미정"></label></div>
-              <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option></select></label>
+              <label>등급<input id="grade" maxlength="40" placeholder="미정" list="grade-options"><datalist id="grade-options"><option value="소"><option value="중"><option value="대"></datalist></label></div>
+              <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option><option value="status">상태</option></select></label>
               <label>본 식별자<input id="unit" placeholder="예: U-01" maxlength="100"></label></div>
               <details><summary>연속 결함·시계 방향</summary>
                 <label>결함 그룹 ID<input id="group" maxlength="100"></label>
                 <label>연속점 역할<select id="series"><option value="">미지정</option><option value="start">시작</option><option value="middle">중간</option><option value="change">변곡</option><option value="end">종료</option></select></label>
                 <div class="form-grid"><label>시작 (시)<input id="clock-from" type="number" min="1" max="12"></label>
                 <label>끝 (시)<input id="clock-to" type="number" min="1" max="12"></label></div>
+                <div class="form-grid"><label>사분면<input id="quadrant" maxlength="20" placeholder="예: 상우하"></label>
+                <label>맨홀결함깊이 (m)<input id="defect-depth" type="number" step="any" min="0"></label></div>
               </details>
               <label>판독 메모<textarea id="notes" rows="2" placeholder="확인한 상태와 판단 근거"></textarea></label>
               <button type="submit" class="primary" id="save-obs">관측 저장</button>

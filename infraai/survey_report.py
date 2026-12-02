@@ -30,6 +30,14 @@ DEFAULT_CODE_LABELS = {
     "BK": ("관로", "파손"), "LP": ("관로", "연결관돌출"), "DS": ("관로", "토사퇴적"),
     "REVIEW": ("관로", "AI검토영역"),
 }
+# Item names as they appear in a delivered domestic report (field program output).
+# Typing one of these as the observation code prints it with the right facility prefix.
+FIELD_ITEMS = {
+    **{name: "관로" for name in ("이음부이탈", "이음부단차", "균열원주", "균열길이", "변형", "침하", "침입수",
+                                "파손", "표면손상", "연결관돌출", "토사퇴적")},
+    **{name: "상태" for name in ("조사시작(순주행)", "조사시작(역주행)", "조사시작(맨홀)", "조사완료(맨홀)",
+                                "조사중단", "곡관", "이음부(접합부)존재")},
+}
 SEVERITY = {"S": "소", "M": "중", "L": "대", "소": "소", "중": "중", "대": "대"}
 STATUS_CATEGORIES = ("status", "상태")
 
@@ -60,6 +68,8 @@ def _label(release, obs, asset):
         facility, label = table[code]["facility"], table[code]["label"]
     elif code in DEFAULT_CODE_LABELS:
         facility, label = DEFAULT_CODE_LABELS[code]
+    elif code in FIELD_ITEMS:
+        facility, label = FIELD_ITEMS[code], code
     else:
         facility, label = "관로", code
     if obs.get("category") in STATUS_CATEGORIES:
@@ -186,6 +196,8 @@ def _schematic(items, length, up_name, down_name, height):
         out.append(f'<text x="{x - 1}" y="{y + 4}" class="arrow">{arrow}</text>'
                    f'<line x1="{x + 12}" y1="{y}" x2="{w}" y2="{y}" stroke="#a33" stroke-width=".8"/>'
                    f'<text x="{x + 18}" y="{y - 3}" class="dist">{escape(item["distance_text"])}</text>'
+                   + (f'<text x="{x + 18}" y="{y + 10}" class="dist">깊이:{escape(_m(item["depth"]))}</text>'
+                      if isinstance(item.get("depth"), (int, float)) else "") +
                    f'<foreignObject x="{w - 22}" y="{y - 8}" width="18" height="18">{item["clock"]}</foreignObject>')
     out.append("</svg>")
     return "".join(out)
@@ -207,7 +219,7 @@ def _ordered_items(release, asset, runs):
                 "distance": d, "signed": signed, "position": position, "position_status": status,
                 "caption": _label(release, obs, asset), "time": _hms(time_ms), "photo": photo,
                 "clock": _clock_svg(obs.get("clock_from"), obs.get("clock_to")),
-                "notes": obs.get("notes"),
+                "notes": obs.get("notes"), "depth": obs.get("defect_depth_m"),
             })
     # Forward runs read top-down from the upstream node, reverse runs after them; the field
     # program sorts the same way once direction and distance are entered.

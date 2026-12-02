@@ -115,7 +115,7 @@ function updateProject(data) {
   el("connection").textContent = "연결됨 · r" + revision;
   el("project-name").textContent = projectId;
   populateSelectors();
-  renderLedger(); renderAssets(); renderReleases(); renderInterval();
+  renderLedger(); renderAssets(); renderReleases(); renderInterval(); renderCodeOptions();
 }
 async function action(name, payload) {
   if (revision == null) throw Error("프로젝트를 먼저 불러오세요.");
@@ -420,7 +420,7 @@ function resetEditor() {
 function editObservation(o) {
   resetEditor(); editing=o.id;
   evidence=(o.evidence || []).map(e=>({...e}));
-  for (const [field,key] of Object.entries({"code":"code","distance":"distance_m","grade":"grade","category":"category","unit":"unit_id","group":"group_id","series":"series_role","clock-from":"clock_from","clock-to":"clock_to","notes":"notes"})) {
+  for (const [field,key] of Object.entries({"code":"code","distance":"distance_m","grade":"grade","category":"category","unit":"unit_id","group":"group_id","series":"series_role","clock-from":"clock_from","clock-to":"clock_to","notes":"notes","quadrant":"quadrant","defect-depth":"defect_depth_m"})) {
     el(field).value=o[key] ?? "";
   }
   renderEvidence();
@@ -447,10 +447,10 @@ async function saveObservation() {
     const previousGrade=state.observations?.[editing]?.grade;
     payload.grade=(previousGrade!==undefined && String(previousGrade)===trim("grade")) ? previousGrade : trim("grade");
   }
-  for (const [field,key] of Object.entries({distance:"distance_m","clock-from":"clock_from","clock-to":"clock_to"})) {
+  for (const [field,key] of Object.entries({distance:"distance_m","clock-from":"clock_from","clock-to":"clock_to","defect-depth":"defect_depth_m"})) {
     const n=numberOrNull(el(field).value); if(n!==null) payload[key]=n;
   }
-  for (const [field,key] of Object.entries({category:"category",unit:"unit_id",group:"group_id",series:"series_role",notes:"notes"})) {
+  for (const [field,key] of Object.entries({category:"category",unit:"unit_id",group:"group_id",series:"series_role",notes:"notes",quadrant:"quadrant"})) {
     if(trim(field)) payload[key]=trim(field);
   }
   await action("save_observation",payload);
@@ -773,3 +773,25 @@ safely(async()=>{
   updateProject(data);renderEvidence();
 });
 void loadModel();
+
+// 현장 보고서에서 쓰는 이상항목 이름과 사업 코드표를 코드 입력 목록으로 제공한다.
+const FIELD_ITEMS = {
+  "이음부이탈":"관로","이음부단차":"관로","균열원주":"관로","균열길이":"관로","변형":"관로","침하":"관로",
+  "침입수":"관로","파손":"관로","표면손상":"관로","연결관돌출":"관로","토사퇴적":"관로",
+  "조사시작(순주행)":"상태","조사시작(역주행)":"상태","조사시작(맨홀)":"상태","조사완료(맨홀)":"상태",
+  "조사중단":"상태","곡관":"상태","이음부(접합부)존재":"상태"
+};
+function renderCodeOptions() {
+  const list = el("code-options"); if (!list) return;
+  const labels = (typeof state !== "undefined" && state && state.code_labels) || {};
+  const rows = [...Object.entries(labels).map(([code,row]) => [code, "("+row.facility+") "+row.label]),
+                ...Object.entries(FIELD_ITEMS).map(([name,facility]) => [name, "("+facility+")"])];
+  list.replaceChildren(...rows.map(([value,label]) => { const o=document.createElement("option"); o.value=value; o.label=label; return o; }));
+}
+el("code").addEventListener("change", () => {
+  const code = el("code").value.trim();
+  const labels = (typeof state !== "undefined" && state && state.code_labels) || {};
+  const facility = labels[code]?.facility || FIELD_ITEMS[code];
+  if (facility === "상태" && !el("category").value) el("category").value = "status";
+});
+renderCodeOptions();
