@@ -17,7 +17,7 @@ from collections import defaultdict
 from html import escape
 import math
 
-from .exports import DIRECTION_LABELS, _approved, _position
+from .exports import _approved, _position
 
 TITLE = "하수관로 현황 조사 보고서"
 PHOTOS_PER_PAGE = 10
