@@ -744,6 +744,17 @@ el("score-file").addEventListener("change",()=>safely(async()=>{
     }
   }
 }));
+el("propose-grades").addEventListener("click",()=>safely(async()=>{
+  const response = await fetch(endpoint+"/grade-proposal");
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "등급 제안을 만들지 못했습니다.");
+  if (!data.scored_units.length) throw Error("본 식별자와 구조·운영 점수가 있는 관측이 없습니다.");
+  el("scoring-profile").value = data.scoring_profile;
+  el("scored-units").value = JSON.stringify(data.scored_units.map(({structure_score,operation_score,...row})=>row), null, 2);
+  scoreFileRequest++; readingScores = false;
+  notice("본 "+data.scored_units.length+"개의 등급을 제안했습니다. 검수 후 제출하세요."
+    + (data.unassigned_scored_observations.length ? " 본 식별자가 없는 점수 관측 "+data.unassigned_scored_observations.length+"건은 제외했습니다." : ""));
+}));
 el("scored-units").addEventListener("input",()=>{
   scoreFileRequest++;
   readingScores = false;

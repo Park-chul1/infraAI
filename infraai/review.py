@@ -102,7 +102,7 @@ _OBSERVATION_FIELDS = {
     "distance_m", "grade", "category", "unit_id", "clock_from", "clock_to",
     "series_role", "group_id", "notes", "mapping_status", "rule_version",
     "inspection_id", "source_ref", "raw_distance", "structure_score", "operation_score", "unit_ids",
-    "quadrant", "defect_depth_m",
+    "quadrant", "defect_depth_m", "score_parent",
 }
 
 
@@ -129,7 +129,7 @@ def _save_observation(state, payload, candidate_id=None):
             raise ValueError("unit_ids must list 1–100 accounting units")
         if not all(isinstance(unit, str) and unit.strip() for unit in units) or len(set(units)) != len(units):
             raise ValueError("unit_ids must be unique nonempty strings")
-    for key in ("category", "unit_id", "notes", "rule_version", "mapping_status", "quadrant"):
+    for key in ("category", "unit_id", "notes", "rule_version", "mapping_status", "quadrant", "score_parent"):
         if key in data and not isinstance(data[key], str):
             raise ValueError(f"{key} must be text")
     if "grade" in data and type(data["grade"]) not in (str, int, float):

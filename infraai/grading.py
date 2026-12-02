@@ -1,0 +1,73 @@
+"""본별 상태등급 제안: reviewer-entered defect scores → unit grade (1–5).
+
+Rule implemented for the 2026.1 government manual profile (`manual_202601`):
+
+* Per accounting unit (본) and per category (구조/운영), each defect contributes its
+  score. An add-on score that belongs to another defect (e.g. 침입수 가점 on a crack)
+  names that defect in ``score_parent`` and is summed into it.
+* The unit score is the largest defect total; the grade is found from the minimum
+  scores of grades 1–5 (표 6.3·6.4: 0, 10, 20, 40, 70).
+* A unit with observations but no scored defect in a category scores 0 → grade 1,
+  as printed for 본 4 운영 in 표 6.5. Units that were never observed get no row: an
+  unfilmed unit is not a grade-1 unit.
+
+The output is a *proposal* in the scored_units format. A reviewer checks it and
+attaches it to a submission; nothing here writes to the project.
+"""
+from bisect import bisect_right
+from collections import defaultdict
+
+PROFILES = {"manual_202601": (0, 10, 20, 40, 70)}
+CATEGORIES = (("structure", "structure_score"), ("operation", "operation_score"))
+
+
+def _units(obs):
+    units = set(obs.get("unit_ids") or [])
+    if obs.get("unit_id") is not None:
+        units.add(str(obs["unit_id"]))
+    return units
+
+
+def propose_unit_grades(state, profile="manual_202601"):
+    if profile not in PROFILES:
+        raise ValueError("자동 산정은 2026.1 정부 매뉴얼 프로필만 지원합니다.")
+    bounds = PROFILES[profile]
+    runs = state.get("runs", {})
+    observations = state.get("observations", {})
+    seen = defaultdict(list)
+    totals = defaultdict(lambda: defaultdict(float))
+    missing_unit = []
+    for oid, obs in sorted(observations.items()):
+        run = runs.get(obs.get("run_id"))
+        if not run:
+            continue
+        units = _units(obs)
+        has_score = any(isinstance(obs.get(f), (int, float)) for _, f in CATEGORIES)
+        if not units:
+            if has_score:
+                missing_unit.append(oid)
+            continue
+        survey = run.get("inspection_id") or obs["run_id"]
+        for unit in units:
+            key = (run["asset_id"], survey, unit)
+            seen[key].append(oid)
+            for category, field in CATEGORIES:
+                score = obs.get(field)
+                if isinstance(score, (int, float)) and not isinstance(score, bool):
+                    if score < 0:
+                        raise ValueError(f"{oid}: 점수는 0 이상이어야 합니다.")
+                    parent = obs.get("score_parent") or oid
+                    totals[(key, category)][parent] += score
+    rows = []
+    for key in sorted(seen):
+        row = dict(zip(("asset_id", "inspection_id", "unit_id"), key))
+        for category, _ in CATEGORIES:
+            defects = totals.get((key, category), {})
+            score = max(defects.values()) if defects else 0
+            score = int(score) if float(score).is_integer() else score
+            row[category + "_score"] = score
+            row[category + "_grade"] = bisect_right(bounds, score)
+        row["observation_ids"] = sorted(set(seen[key]))
+        row["source_locator"] = f"자동 제안 · {profile} · 결함별 점수 최댓값 → 등급 경계 {list(bounds)}"
+        rows.append(row)
+    return {"scoring_profile": profile, "scored_units": rows, "unassigned_scored_observations": missing_unit}
