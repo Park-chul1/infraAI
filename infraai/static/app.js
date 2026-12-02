@@ -744,6 +744,21 @@ el("score-file").addEventListener("change",()=>safely(async()=>{
     }
   }
 }));
+el("run-validation").addEventListener("click",()=>safely(async()=>{
+  const response = await fetch(endpoint+"/validation");
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "판독 점검을 실행하지 못했습니다.");
+  const list = el("validation-list");
+  list.replaceChildren();
+  const names = {error:"오류", warning:"경고", info:"참고"};
+  for (const issue of data.issues) {
+    const item = document.createElement("li");
+    item.className = "issue-"+issue.level;
+    item.textContent = "["+names[issue.level]+"] "+issue.observation_id+" ("+issue.code+"): "+issue.message;
+    list.append(item);
+  }
+  notice("판독 점검: 오류 "+data.counts.error+"건, 경고 "+data.counts.warning+"건, 참고 "+data.counts.info+"건");
+}));
 el("propose-grades").addEventListener("click",()=>safely(async()=>{
   const response = await fetch(endpoint+"/grade-proposal");
   const data = await response.json();

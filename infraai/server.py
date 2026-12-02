@@ -13,6 +13,7 @@ from .assets import asset_summary, coverage, map_source_row, save_asset, save_ma
 from .csv_intake import import_csv_packet
 from .exports import export_release, summarize_release
 from .survey_report import render_release
+from .validator import validate_coding
 from .grading import propose_unit_grades
 from .phases import derive_state
 from .intake import import_packet, register_run
@@ -157,6 +158,8 @@ class Workbench(BaseHTTPRequestHandler):
                     return self._json(summarize_release(project["state"], parts[4]))
                 if parts[5] == "survey-report":
                     return self._reply(200, render_release(project["state"], parts[4]), "text/html; charset=utf-8")
+            if len(parts) == 4 and parts[3] == "validation":
+                return self._json(validate_coding(project["state"]))
             if len(parts) == 4 and parts[3] == "grade-proposal":
                 return self._json(propose_unit_grades(project["state"]))
             if len(parts) == 6 and parts[3] == "assets":
