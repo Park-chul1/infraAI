@@ -533,7 +533,10 @@ def export_release(state, release_id):
     except ValueError:
         pass  # manhole-only releases have no pipe report pages
     from .geo import dumps, release_geojson
-    files["assets.geojson"] = dumps(release_geojson(r, _pipe_properties(summary, observations)))
+    collection = release_geojson(r, _pipe_properties(summary, observations))
+    files["assets.geojson"] = dumps(collection)
+    from .shapefile import release_layers
+    files.update(release_layers(collection))
     files["summary.json"] = (_json(summary) + "\n").encode()
     files["records.json"] = (_json({"observations": observations, "groups": groups, "evidence": evidence}) + "\n").encode()
     files["README.txt"] = (
@@ -545,7 +548,7 @@ def export_release(state, release_id):
         "anomaly-summary.xlsx는 이상항목 집계·관로별 요약·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
         "survey-report.html은 관로별 현황 조사 보고서(조사표·관로 도식·사진대장)입니다. 브라우저에서 A4로 인쇄해 PDF로 저장합니다.\n"
         "report.html은 브라우저 인쇄에서 PDF로 저장할 수 있습니다. 발주처 고유 양식은 별도 검증 대상입니다.\n"
-        "assets.geojson은 좌표가 입력된 맨홀(점)과 양 끝 맨홀 좌표가 있는 관로(선)입니다. 좌표가 없어 빠진 시설은 skipped에 사유와 함께 남깁니다.\n"
+        "assets.geojson은 좌표가 입력된 맨홀(점)과 양 끝 맨홀 좌표가 있는 관로(선)입니다. 좌표가 없어 빠진 시설은 skipped에 사유와 함께 남깁니다. 같은 내용을 gis/ 폴더에 SHP(WGS84, UTF-8)로도 넣습니다.\n"
         "anomaly-summary.xlsx의 보수검토 시트는 검수된 본별 등급 4 이상만 나열한 초안이며 공법은 검토자가 기입합니다.\n"
         "grades.csv는 검수자가 출처를 지정한 본별 등급만 담습니다. 미산정은 0등급이 아닙니다.\n"
         "숫자처럼 보이는 식별자와 원문은 records.json에서 확인하세요. CSV는 텍스트 열로 가져오세요.\n"
