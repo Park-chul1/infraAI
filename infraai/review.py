@@ -275,8 +275,70 @@ _SNAPSHOT_FIELDS = {
 }
 
 
+# Optional snapshot fields are only frozen once a project has them, so the hash of
+# submissions made before the field existed does not change.
+_OPTIONAL_SNAPSHOT_FIELDS = ("project_info", "code_labels")
+
+
 def _content(state):
-    return {key: state.get(key, default) for key, default in _SNAPSHOT_FIELDS.items()}
+    content = {key: state.get(key, default) for key, default in _SNAPSHOT_FIELDS.items()}
+    content.update({key: state[key] for key in _OPTIONAL_SNAPSHOT_FIELDS if state.get(key)})
+    return content
+
+
+PROJECT_INFO_FIELDS = (
+    "project_name", "project_code", "client", "period_start", "period_end", "contractor",
+    "treatment_area", "drainage_area", "drainage_subarea", "location", "purpose", "manual_version",
+)
+
+
+def save_project_info(state, payload):
+    """사업 정보(사업명·발주처·사업기간 등). Report headers read these; blanks stay blank."""
+    if not isinstance(payload, dict):
+        raise ValueError("사업 정보는 JSON 객체여야 합니다.")
+    unknown = set(payload) - set(PROJECT_INFO_FIELDS) - {"actor"}
+    if unknown:
+        raise ValueError("알 수 없는 사업 정보 항목: " + ", ".join(sorted(unknown)))
+    info = dict(state.get("project_info") or {})
+    for key in PROJECT_INFO_FIELDS:
+        if key in payload:
+            value = payload[key]
+            if value is not None and not isinstance(value, str):
+                raise ValueError(f"{key} 값은 문자열이어야 합니다.")
+            if value in (None, ""):
+                info.pop(key, None)
+            else:
+                info[key] = value
+    for key in ("period_start", "period_end"):
+        if info.get(key):
+            from datetime import date
+            try:
+                date.fromisoformat(info[key])
+            except ValueError as error:
+                raise ValueError(f"{key}는 YYYY-MM-DD 형식이어야 합니다.") from error
+    state["project_info"] = info
+    return deepcopy(info)
+
+
+def save_code_labels(state, payload):
+    """Project code table: code → Korean label, facility prefix. Overrides the built-in defaults."""
+    labels = payload.get("labels") if isinstance(payload, dict) else None
+    if not isinstance(labels, dict):
+        raise ValueError("labels 객체가 필요합니다.")
+    table = dict(state.get("code_labels") or {})
+    for code, row in labels.items():
+        _text(code, "code")
+        if row is None:
+            table.pop(code, None)
+            continue
+        if not isinstance(row, dict) or not isinstance(row.get("label"), str) or not row["label"].strip():
+            raise ValueError(f"{code}의 label을 입력하세요.")
+        facility = row.get("facility", "관로")
+        if facility not in ("관로", "맨홀", "암거", "상태"):
+            raise ValueError("facility는 관로·맨홀·암거·상태 중 하나입니다.")
+        table[code] = {"label": row["label"].strip(), "facility": facility}
+    state["code_labels"] = table
+    return deepcopy(table)
 
 
 def _fingerprint(content):
@@ -418,4 +480,5 @@ ACTIONS = {
     "save_observation": save_observation, "save_candidate": save_candidate,
     "decide_candidate": decide_candidate, "mark_reviewed": mark_reviewed,
     "submit_review": submit_review, "decide_review": decide_review,
+    "save_project_info": save_project_info, "save_code_labels": save_code_labels,
 }
