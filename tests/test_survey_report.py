@@ -162,15 +162,24 @@ class ManholeReportTests(unittest.TestCase):
         rel["observations"]["m1"] = {"id": "m1", "run_id": "mh", "actor": "판독자", "code": "균열원주", "grade": "중",
                                      "distance_m": 1.2, "evidence": [{"media_id": "mm", "time_ms": 12000}]}
         html = render_release(st, "v1").decode().replace("\n", "")
-        self.assertIn("하수관로 현황 조사 보고서", html)
-        self.assertIn("맨홀 현황 조사 보고서", html)
+        # The start manhole of a surveyed pipe prints on the pipe page, as in the delivered report.
+        self.assertNotIn("맨홀 현황 조사 보고서", html)
+        self.assertIn("(맨홀)균열원주(중) [00:00:12]", html)
+        self.assertIn("깊이:1.20m", html)
+        pipe_rows = html.index("(상태)조사시작(순주행)(중)")
+        self.assertLess(pipe_rows, html.index("(맨홀)균열원주(중)"))
+        self.assertLess(html.index("(맨홀)균열원주(중)"), html.index("(관로)이음부이탈(소)"))
+        # A manhole surveyed on its own gets its own page.
+        rel["runs"]["mh"]["asset_id"] = "MH-B"
+        rel["assets"]["MH-B"].update(depth_m=2.4, structure_grade=3)
+        html = render_release(st, "v1").decode().replace("\n", "")
         page = html[html.index("맨홀 현황 조사 보고서"):]
         self.assertIn("2.40m", page)   # register depth
         self.assertIn("2.10m", page)   # deepest surveyed point
         self.assertIn("깊이 1.20m", page)
         self.assertIn("(맨홀)균열원주(중)", page)
         self.assertIn("수위", page)
-        self.assertIn(">3<", page)
+        self.assertIn(">3.00<", page)
 
 
 class CoordinateTests(unittest.TestCase):

@@ -57,6 +57,13 @@ def _coord(value):
     return _t(value)
 
 
+def _grade(value):
+    """Grades print with two decimals (1.00), as section means do in the delivered report."""
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return f"{value:.2f}"
+    return _t(value) or "미산정"
+
+
 def _m(value, missing=""):
     return f"{value:.2f}m" if isinstance(value, (int, float)) and not isinstance(value, bool) else missing
 
@@ -164,7 +171,7 @@ def _header(release, info, asset, runs, cov, manholes, grades):
                             f'<td colspan="5">{_t(run.get("incomplete_note"))}</td></tr>')
     if not unfilmed:
         unfilmed.append('<tr><td></td><td></td><td colspan="2"></td><td colspan="5"></td></tr>')
-    g = lambda key: _t(grades.get(key)) or "미산정"
+    g = lambda key: _grade(grades.get(key))
     return f'''<table class="hdr">
 <colgroup><col style="width:11%"><col style="width:12%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:11%"></colgroup>
 <tr><th>사업명</th><td colspan="5">{_t(info.get("project_name"))}</td><th>보고서번호</th><td colspan="2" class="big">{_t(report_id)}</td></tr>
@@ -210,8 +217,24 @@ def _schematic(items, length, up_name, down_name, height):
     return "".join(out)
 
 
-def _ordered_items(release, asset, runs):
+def _ordered_items(release, asset, runs, manhole_runs=()):
     items = []
+    for run in manhole_runs:
+        # 조사지점맨홀: the delivered report prints the start manhole's survey rows at
+        # 0.00 m on the pipe schematic, with the manhole depth as "깊이".
+        mh = {"id": run["asset_id"], **release["assets"].get(run["asset_id"], {})}
+        for oid, obs in sorted(release["observations"].items()):
+            if obs.get("run_id") != run["id"]:
+                continue
+            photo, time_ms = _photo(release, obs)
+            depth = obs.get("defect_depth_m", obs.get("distance_m"))
+            items.append({
+                "observation_id": oid, "run_id": run["id"], "direction": "manhole", "rank": (0, 1),
+                "distance": 0, "signed": 0, "position": 0, "position_status": "normalized",
+                "caption": _label(release, obs, mh), "time": _hms(time_ms), "time_ms": time_ms, "photo": photo,
+                "clock": _clock_svg(obs.get("clock_from"), obs.get("clock_to")),
+                "notes": obs.get("notes"), "depth": depth if isinstance(depth, (int, float)) else None,
+            })
     for run in runs:
         for oid, obs in sorted(release["observations"].items()):
             if obs.get("run_id") != run["id"]:
@@ -224,15 +247,18 @@ def _ordered_items(release, asset, runs):
             items.append({
                 "observation_id": oid, "run_id": run["id"], "direction": run.get("direction"),
                 "distance": d, "signed": signed, "position": position, "position_status": status,
-                "caption": _label(release, obs, asset), "time": _hms(time_ms), "photo": photo,
+                "caption": _label(release, obs, asset), "time": _hms(time_ms), "time_ms": time_ms, "photo": photo,
                 "clock": _clock_svg(obs.get("clock_from"), obs.get("clock_to")),
                 "notes": obs.get("notes"), "depth": obs.get("defect_depth_m"),
             })
     # Forward runs read top-down from the upstream node, reverse runs after them; the field
     # program sorts the same way once direction and distance are entered.
-    rank = {"forward": 0, "reverse": 1}
+    # Same distance: pipe rows before the start-manhole rows, then by video time.
+    rank = {"forward": 0, "manhole": 0, "reverse": 1}
     items.sort(key=lambda i: (rank.get(i["direction"], 2),
                               abs(i["distance"]) if isinstance(i["distance"], (int, float)) else math.inf,
+                              i["direction"] == "manhole",
+                              i["time_ms"] if isinstance(i.get("time_ms"), (int, float)) else math.inf,
                               i["observation_id"]))
     for item in items:
         item["distance_text"] = _m(item["signed"], "거리 미상")
@@ -288,7 +314,7 @@ def _manhole_pages(release, release_id, info, asset, inspection_id, runs):
     surveyors = ", ".join(dict.fromkeys(r["surveyor"] for r in runs if r.get("surveyor")))
     depth = asset.get("depth_m")
     deepest = max((abs(r["distance_m"]) for r in runs if isinstance(r.get("distance_m"), (int, float))), default=None)
-    g = lambda key: _t(asset.get(key)) or "미산정"
+    g = lambda key: _grade(asset.get(key))
     stop = "; ".join(_t(r.get("incomplete_reason") or r.get("stop_reason")) for r in runs
                      if r.get("incomplete_reason") or r.get("stop_reason"))
     header = f'''<table class="hdr">
@@ -336,18 +362,28 @@ def render_release(state, release_id):
     by_section = defaultdict(list)
     for rid, run in sorted(release["runs"].items()):
         by_section[(run["asset_id"], run.get("inspection_id") or rid)].append(run)
+    attached = {}
+    for (asset_id, inspection_id), runs in by_section.items():
+        asset = release["assets"].get(asset_id, {})
+        up = asset.get("upstream_node")
+        if asset.get("kind") != "manhole" and up and (up, inspection_id) in by_section \
+                and release["assets"].get(up, {}).get("kind") == "manhole":
+            attached.setdefault((up, inspection_id), (asset_id, inspection_id))
     pages = []
     for (asset_id, inspection_id), runs in sorted(by_section.items()):
         asset = {"id": asset_id, **release["assets"].get(asset_id, {})}
         if asset.get("kind") == "manhole":
-            pages.extend(_manhole_pages(release, release_id, info, asset, inspection_id, runs))
+            if (asset_id, inspection_id) not in attached:
+                pages.extend(_manhole_pages(release, release_id, info, asset, inspection_id, runs))
             continue
         runs.sort(key=lambda r: ({"forward": 0, "reverse": 1}.get(r.get("direction"), 2), r["id"]))
         nodes = [asset.get("upstream_node"), asset.get("downstream_node")]
         manholes = [release["assets"].get(n, {}) if n else {} for n in nodes]
         cov = _coverage(release, asset_id, inspection_id)
         header = _header(release, info, asset, runs, cov, manholes, _grades(release, asset, manholes[0], inspection_id))
-        items = _ordered_items(release, asset, runs)
+        mh_runs = by_section.get((nodes[0], inspection_id), []) \
+            if attached.get((nodes[0], inspection_id)) == (asset_id, inspection_id) else []
+        items = _ordered_items(release, asset, runs, sorted(mh_runs, key=lambda r: r["id"]))
         chunks = [items[i:i + PHOTOS_PER_PAGE] for i in range(0, len(items), PHOTOS_PER_PAGE)] or [[]]
         for number, chunk in enumerate(chunks, start=1):
             row_h, top = 115, 20  # px (96 dpi); five photo rows of ~30.5 mm
