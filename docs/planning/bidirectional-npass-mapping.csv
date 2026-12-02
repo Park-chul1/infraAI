@@ -1,0 +1,35 @@
+source_label,internal_target,evidence_level,source_reference,transform_rule,npass_table,npass_column,compatibility,note
+관로번호,pipe.pipe_number_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,원문 문자열; namespace로 범위 제한,,,unverified,제품명·DB 물리열 미확인
+보고서번호,inspection.report_number_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,관로번호와 분리,,,unverified,제품명·DB 물리열 미확인
+상류맨홀,pipe.upstream_node_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,A와 대응은 유하방향·기준점 확인 후,,,unverified,제품명·DB 물리열 미확인
+하류맨홀,pipe.downstream_node_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,B와 대응은 유하방향·기준점 확인 후,,,unverified,제품명·DB 물리열 미확인
+연장,coordinate_frame.length_m,observed_ui,E1 첨부 PNG/PDF 필드 이름만,길이판본·오차·검증상태 필요,,,unverified,제품명·DB 물리열 미확인
+주행방향,run.direction_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,방향 원문 유지; 부호와 별도,,,unverified,제품명·DB 물리열 미확인
+거리,observation.raw_distance_text,observed_ui,E1 첨부 PNG/PDF 필드 이름만,계기값/표준거리 여부 확인 전 변환 금지,,,unverified,제품명·DB 물리열 미확인
+완주여부,run.completion,observed_ui,E1 첨부 PNG/PDF 필드 이름만,관로 전체 촬영완료와 구분,,,unverified,제품명·DB 물리열 미확인
+미주행방향 맨홀,run.start_node_raw/end_node_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,양끝과 방향 확인 필요,,,unverified,제품명·DB 물리열 미확인
+발생지점(m),source_record.raw_json,observed_ui,E1 첨부 PNG/PDF 필드 이름만,중단 지점의 기준점·부호 미확인,,,unverified,제품명·DB 물리열 미확인
+미주행사유,run.stop_reason_raw,observed_ui,E1 첨부 PNG/PDF 필드 이름만,원문 보존,,,unverified,제품명·DB 물리열 미확인
+총주행거리,source_record.raw_json,observed_ui,E1 첨부 PNG/PDF 필드 이름만,합산·중복제거 산식 미확인,,,unverified,제품명·DB 물리열 미확인
+미주행거리,source_record.raw_json,observed_ui,E1 첨부 PNG/PDF 필드 이름만,내부 구간 차집합 결과와 별도 대조,,,unverified,제품명·DB 물리열 미확인
+이상항목,observation.raw_code,observed_ui,E1 첨부 PNG/PDF 필드 이름만,실제 코드표 확인 후 매핑,,,unverified,제품명·DB 물리열 미확인
+등급,observation.raw_grade,observed_ui,E1 첨부 PNG/PDF 필드 이름만,기준판별 검증,,,unverified,제품명·DB 물리열 미확인
+사분면,observation.raw_clock,observed_ui,E1 첨부 PNG/PDF 필드 이름만,시점·롤 확인 전 clock 변환 금지,,,unverified,제품명·DB 물리열 미확인
+사진 캡션 시각,evidence.time_ms,observed_ui,E1 PDF 텍스트,어느 원본 영상의 시각인지 확인 후 연결,,,unverified,PDF 출력 형식만 확인
+PPN,pipe.pipe_number_raw,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.135,문자열; 선행 0 보존,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+RPN,inspection.report_number_raw 또는 별도 원장 참조,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.144,대상 관리번호/보고서번호 의미 재확인,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+OID,inspection.inspected_at_raw,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.141,조사 시작 원문; 정밀도 보존,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+RCD,source_record.raw_json.coded_on,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.144,판독일; 조사일·승인일과 분리,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+RDD,run.direction_raw,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.144,N/R 대응은 검증 대기,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+DDD,observation.raw_distance_text,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.144,원본 부호거리; 자동 절댓값 금지,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+DPF,evidence.photo_id + photo_role=front,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.145,전사상 BLOB; 실제 DB 형식 재확인,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+DPP,evidence.photo_id + photo_role=pan_tilt,repository_transcription,R1 field-dictionary.csv -> 정부 PDF p.145,전사상 BLOB; 실제 DB 형식 재확인,,,unverified,원전 이번 회차 재열람 실패; nPASS 물리열이라는 뜻 아님
+run_id,run_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+leg_id,leg_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+transform_id,transform_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+frame_id,frame_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+normalization_id,normalization_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+merge_set_id,merge_set_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+group_id,group_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+media_id,media_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
+evidence_id,evidence_id,hypothesis,내부 제품 설계 v1,외부 대응이 없으면 sidecar manifest 보존,,,unverified,nPASS 대응 열을 가정하지 않음
