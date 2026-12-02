@@ -40,6 +40,12 @@ def _cell(ref, value, header=False):
     return f'<c r="{ref}" t="inlineStr"{style}><is><t xml:space="preserve">{_text(str(value))}</t></is></c>'
 
 
+def _display_width(value):
+    """Excel column units: Hangul and other wide glyphs take about two."""
+    import unicodedata
+    return sum(2 if unicodedata.east_asian_width(ch) in "WF" else 1 for ch in str(value or ""))
+
+
 def _sheet(headers, rows):
     if len(rows) + 1 > MAX_ROWS:
         raise ValueError("엑셀 시트 행 한도를 초과합니다.")
@@ -48,7 +54,7 @@ def _sheet(headers, rows):
         cells = "".join(_cell(f"{_col(c)}{r}", v, header=r == 1) for c, v in enumerate(values))
         lines.append(f'<row r="{r}">{cells}</row>')
     widths = "".join(
-        f'<col min="{i + 1}" max="{i + 1}" width="{min(60, max(8, 2 + max(len(str(v or "")) for v in [h] + [row[i] for row in rows])) * 1.2):.1f}" customWidth="1"/>'
+        f'<col min="{i + 1}" max="{i + 1}" width="{min(60, max(8, 2 + max(_display_width(v) for v in [h] + [row[i] for row in rows])) * 1.2):.1f}" customWidth="1"/>'
         for i, h in enumerate(headers))
     pane = ('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" '
             'state="frozen"/></sheetView></sheetViews>')
