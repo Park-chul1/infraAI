@@ -106,7 +106,7 @@ class WorkbookTests(unittest.TestCase):
         with ZipFile(BytesIO(self.xlsx)) as z:
             book = ElementTree.fromstring(z.read("xl/workbook.xml"))
         names = [s.get("name") for s in book.iterfind(".//m:sheet", NS)]
-        self.assertEqual(names, ["개요", "이상항목집계", "관로별요약", "관측상세", "조사범위", "위치미확정"])
+        self.assertEqual(names, ["개요", "이상항목집계", "관로별요약", "관측상세", "조사범위", "위치미확정", "보수검토", "관로별보수"])
 
     def test_tally_counts_by_code_and_grade(self):
         tally = sheet_rows(self.xlsx, 2)

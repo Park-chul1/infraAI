@@ -364,6 +364,47 @@ def _report(summary, rows, evidence):
             '<a href="manifest.json">파일 해시 목록</a></p></html>').encode()
 
 
+REHAB_MIN_GRADE = 4  # 2026.1 매뉴얼 상태등급 4·5를 보수 검토 후보로 본다. 발주처 기준으로 조정.
+
+
+def _rehab_rows(summary, observations):
+    """보수 대상 선별 초안: reviewed unit grades only, never model scores.
+
+    The method column stays blank on purpose; excavation vs trenchless is an engineer's
+    call that depends on depth, traffic and the client's unit-price book.
+    """
+    codes = {o["observation_id"]: str(o["code"]) for o in observations}
+    rows, per = [], defaultdict(lambda: [0, 0, 0])
+    for u in summary["scoring"]["units"]:
+        worst = max(u["structure_grade"], u["operation_grade"])
+        key = (u["asset_id"], u["inspection_id"])
+        per[key][0] += 1
+        if worst < REHAB_MIN_GRADE:
+            continue
+        per[key][1] += 1
+        per[key][2] += worst >= 5
+        rows.append([u["asset_id"], u["inspection_id"], u["unit_id"], u["structure_grade"], u["operation_grade"],
+                     "긴급보수 검토" if worst >= 5 else "보수 검토",
+                     ", ".join(dict.fromkeys(codes.get(o, o) for o in u["observation_ids"])),
+                     ", ".join(u["observation_ids"]), ""])
+    pipes = [[a, i, n, t, round(100 * t / n, 1) if n else 0, e] for (a, i), (n, t, e) in sorted(per.items())]
+    return rows, pipes
+
+
+def _pipe_properties(summary, observations):
+    worst, defects = {}, defaultdict(set)
+    for u in summary["scoring"]["units"]:
+        w = worst.setdefault(u["asset_id"], [0, 0])
+        w[0], w[1] = max(w[0], u["structure_grade"]), max(w[1], u["operation_grade"])
+    for o in observations:
+        if not o["status_record"]:
+            defects[o["asset_id"]].add(o["physical_group_key"])
+    ids = set(worst) | set(defects)
+    return {a: {"worst_structure_grade": worst.get(a, [None, None])[0] or None,
+                "worst_operation_grade": worst.get(a, [None, None])[1] or None,
+                "physical_defect_count": len(defects[a])} for a in ids}
+
+
 def _anomaly_workbook(summary, observations, evidence):
     """Excel 이상항목 집계표: the spreadsheet half of the usual delivery pair."""
     defects = [o for o in observations if not o["status_record"]]
@@ -407,6 +448,7 @@ def _anomaly_workbook(summary, observations, evidence):
                          counts[key][0], len(counts[key][1]),
                          float(g["structure_grade"]) if g else "미산정",
                          float(g["operation_grade"]) if g else "미산정"])
+    rehab, rehab_pipes = _rehab_rows(summary, observations)
     info = [["사업", summary["project_id"]], ["납품 판본", summary["release_id"]],
             ["상태", "승인" if summary["status"] == "approved" else "조건부 승인"],
             ["검수자", summary["approved_by"]], ["승인 시각", summary["approved_at"]],
@@ -426,6 +468,10 @@ def _anomaly_workbook(summary, observations, evidence):
         ("조사범위", ["시설", "조사", "연장(m)", "주행 합계(m)", "촬영(m)", "판독가능(m)", "미촬영(m)",
                   "판독불가(m)", "중복(m)", "완주", "확인 필요 주행"], sections),
         ("위치미확정", ["시설", "조사", "주행", "관측", "이상항목", "원문 거리", "주행거리(m)", "사유"], unresolved),
+        ("보수검토", ["관로", "조사", "본", "구조등급", "운영등급", "검토구분", "이상항목", "관측", "보수공법(검토자 기입)"],
+         rehab),
+        ("관로별보수", ["관로", "조사", "등급 산정 본 수", "검토 대상 본 수", "대상 비율(%)", "긴급 검토 본 수"],
+         rehab_pipes),
     ])
 
 
@@ -465,6 +511,8 @@ def export_release(state, release_id):
         files["survey-report.html"] = render_release(state, release_id)
     except ValueError:
         pass  # manhole-only releases have no pipe report pages
+    from .geo import dumps, release_geojson
+    files["assets.geojson"] = dumps(release_geojson(r, _pipe_properties(summary, observations)))
     files["summary.json"] = (_json(summary) + "\n").encode()
     files["records.json"] = (_json({"observations": observations, "groups": groups, "evidence": evidence}) + "\n").encode()
     files["README.txt"] = (
@@ -476,6 +524,8 @@ def export_release(state, release_id):
         "anomaly-summary.xlsx는 이상항목 집계·관로별 요약·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
         "survey-report.html은 관로별 현황 조사 보고서(조사표·관로 도식·사진대장)입니다. 브라우저에서 A4로 인쇄해 PDF로 저장합니다.\n"
         "report.html은 브라우저 인쇄에서 PDF로 저장할 수 있습니다. 발주처 고유 양식은 별도 검증 대상입니다.\n"
+        "assets.geojson은 좌표가 입력된 맨홀(점)과 양 끝 맨홀 좌표가 있는 관로(선)입니다. 좌표가 없어 빠진 시설은 skipped에 사유와 함께 남깁니다.\n"
+        "anomaly-summary.xlsx의 보수검토 시트는 검수된 본별 등급 4 이상만 나열한 초안이며 공법은 검토자가 기입합니다.\n"
         "grades.csv는 검수자가 출처를 지정한 본별 등급만 담습니다. 미산정은 0등급이 아닙니다.\n"
         "숫자처럼 보이는 식별자와 원문은 records.json에서 확인하세요. CSV는 텍스트 열로 가져오세요.\n"
         "각 파일 바이트의 SHA-256을 manifest.json의 files와 비교해 무결성을 확인할 수 있습니다.\n"
