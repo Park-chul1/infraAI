@@ -394,7 +394,10 @@ def _rehab_rows(summary, observations):
 def _overall_rows(summary, per_pipe):
     """사업 총괄: pipe count, lengths and the distribution of each pipe's worst reviewed grade."""
     num = lambda v: v if isinstance(v, (int, float)) else 0
-    rows = [["조사 관로 수", len(per_pipe)],
+    kinds = {a["asset_id"]: a.get("kind") for a in summary["assets"]}
+    manholes = [r for r in per_pipe if kinds.get(r[0]) == "manhole"]
+    per_pipe = [r for r in per_pipe if kinds.get(r[0]) != "manhole"]
+    rows = [["조사 관로 수", len(per_pipe)], ["조사 맨홀 수", len(manholes)],
             ["관 연장 합계(m)", round(sum(num(r[2]) for r in per_pipe), 2)],
             ["총주행거리 합계(m)", round(sum(num(r[3]) for r in per_pipe), 2)],
             ["미주행거리 합계(m)", round(sum(num(r[4]) for r in per_pipe), 2)],
@@ -402,6 +405,8 @@ def _overall_rows(summary, per_pipe):
             ["물리 결함 개소", summary["physical_defect_count"]]]
     worst = {}
     for u in summary["scoring"]["units"]:
+        if kinds.get(u["asset_id"]) == "manhole":
+            continue
         key = (u["asset_id"], u["inspection_id"])
         worst[key] = max(worst.get(key, 0), u["structure_grade"], u["operation_grade"])
     for grade in range(1, 6):

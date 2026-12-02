@@ -51,3 +51,16 @@ class RehabTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OverallTests(unittest.TestCase):
+    def test_manholes_are_counted_apart_from_pipes(self):
+        from infraai.exports import _overall_rows
+        summary = {"assets": [{"asset_id": "P", "kind": "pipe"}, {"asset_id": "M", "kind": "manhole"}],
+                   "physical_defect_count": 3, "scoring": {"units": [
+                       {"asset_id": "P", "inspection_id": "I", "structure_grade": 4, "operation_grade": 1}]}}
+        per_pipe = [["P", "I", 25, 18.5, 6.5, "미완주"], ["M", "I", 2.4, 2.1, 0.3, "미완주"]]
+        rows = dict(_overall_rows(summary, per_pipe))
+        self.assertEqual((rows["조사 관로 수"], rows["조사 맨홀 수"], rows["관 연장 합계(m)"]), (1, 1, 25))
+        self.assertEqual(rows["최고 본 등급 4등급 관로 수"], 1)
+        self.assertEqual(rows["미완주 관로 수"], 1)
