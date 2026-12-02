@@ -264,7 +264,8 @@ function startIntake() {
     const payload = {id, kind};
     for (const name of ["material","shape","installed_on","completed_on","upstream_node","downstream_node",
       "facility_class","sewer_type","treatment_area","drainage_area","drainage_subarea","location",
-      "manhole_type","invert","size","ladder"]) {
+      "manhole_type","invert","size","ladder","addr_sido","addr_gugun","addr_dong","addr_jibun","addr_rest",
+      "drainage_system"]) {
       if (f.elements[name].value.trim()) payload[name] = f.elements[name].value.trim();
     }
     for (const name of ["length_m","depth_m","diameter_mm","width_mm","height_mm","unit_length_m"]) {
@@ -274,7 +275,7 @@ function startIntake() {
         payload[name] = n;
       }
     }
-    for (const name of ["lat","lon"]) { const n = number(f, name); if (n !== null) payload[name] = n; }
+    for (const name of ["lat","lon","burial_years","manhole_el"]) { const n = number(f, name); if (n !== null) payload[name] = n; }
     for (const name of ["structure_grade","operation_grade"]) {
       const n = number(f, name);
       if (n === null) continue;

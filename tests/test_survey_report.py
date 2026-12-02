@@ -190,3 +190,13 @@ class CoordinateTests(unittest.TestCase):
         st["releases"]["v1"]["assets"]["MH-B"].update(lat=37.5102345, lon=127.0203)
         html = render_release(st, "v1").decode()
         self.assertIn("위도:37.5102345/경도:127.0203", html)
+
+
+class AddressTests(unittest.TestCase):
+    def test_location_falls_back_to_address_parts(self):
+        st = state()
+        st["releases"]["v1"]["project_info"].pop("location")
+        st["releases"]["v1"]["assets"]["P-0001"].update(addr_sido="가상도", addr_gugun="가상군", addr_dong="가상읍",
+                                                        addr_rest="가상리일원")
+        html = render_release(st, "v1").decode()
+        self.assertIn("가상도 가상군 가상읍 가상리일원", html)

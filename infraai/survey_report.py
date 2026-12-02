@@ -142,6 +142,12 @@ def _coverage(release, asset_id, inspection_id):
     return coverage(release, asset_id, inspection_id)
 
 
+def _address(asset):
+    """조사위치 from the address parts of the input form (시도 구군 면동 지번 나머지주소)."""
+    parts = [asset.get(k) for k in ("addr_sido", "addr_gugun", "addr_dong", "addr_jibun", "addr_rest")]
+    return " ".join(str(p).strip() for p in parts if p not in (None, "")) or None
+
+
 def _header(release, info, asset, runs, cov, manholes, grades):
     first = runs[0]
     up, down = manholes
@@ -150,7 +156,7 @@ def _header(release, info, asset, runs, cov, manholes, grades):
     period = "~".join(v for v in (info.get("period_start"), info.get("period_end")) if v)
     surveyors = ", ".join(dict.fromkeys(r["surveyor"] for r in runs if r.get("surveyor")))
     dates = ", ".join(sorted({r["surveyed_on"] for r in runs if r.get("surveyed_on")}))
-    pick = lambda key: asset.get(key) or info.get(key)
+    pick = lambda key: asset.get(key) or (_address(asset) if key == "location" else None) or info.get(key)
 
     def manhole_row(name, node, mh):
         return (f'<tr><th>{name}</th><td colspan="2">{_t(node)}</td><td>{_t(mh.get("manhole_type"))}</td>'
