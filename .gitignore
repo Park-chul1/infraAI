@@ -29,3 +29,9 @@ __pycache__/
 *.safetensors
 *.onnx
 .venv-model/
+
+# Bidirectional reference demo output
+examples/bidirectional_npass/generated/
+examples/bidirectional_npass/**/*.db
+examples/bidirectional_npass/**/*.db-wal
+examples/bidirectional_npass/**/*.db-shm

@@ -274,6 +274,43 @@
     ]
   },
   {
+    "id": "P07",
+    "title": "정·역주행 및 nPASS 참조 설계·검증 코드 통합",
+    "phase": "기획",
+    "role": "데이터 아키텍트·코드 검수",
+    "days": 1,
+    "deps": [
+      "P06"
+    ],
+    "fr": [
+      "FR03",
+      "FR04",
+      "FR07"
+    ],
+    "input": "P06 DB 운영계획, 익명 회신 E1/E2, 정부 필드 전사, 가상 100m 관로",
+    "output": "docs/planning/bidirectional-npass.md, docs/planning/bidirectional-npass-mapping.csv, examples/bidirectional_npass/",
+    "scope": "설계 목록과 독립 참조 구현을 Git에서 관리한다. 앱 마이그레이션·nPASS 입출력 어댑터·현장 인수는 후속 범위다.",
+    "acceptance": [
+      "원본 거리·변환 판본·영상 시점과 양방향 증거를 보존하는 합성 단위 시험을 통과한다.",
+      "기존 앱 회귀와 참조 테스트를 각각 실행하고 기대값/실제값/미검증 범위를 기록한다.",
+      "실제 현장 파일·메일 원문·개인 연락처 없이 익명 근거와 합성 입력만 커밋한다.",
+      "DB03/T07/T09/G02에서 참조 알고리즘으로 검증한 부분만 구분하고 UI·납품 양식 전체 통과로 표시하지 않는다.",
+      "미확인 nPASS 물리 필드와 환입 호환성을 가설로 유지하고 SEWR-6/11/13/17에 후속 입력을 남긴다."
+    ],
+    "evidence": [
+      {
+        "id": "design",
+        "url": "https://github.com/Park-chul1/infraAI/blob/main/docs/planning/bidirectional-npass.md"
+      }
+    ],
+    "case_ids": [
+      "DB03",
+      "T07",
+      "T09",
+      "G02"
+    ]
+  },
+  {
     "id": "D01",
     "title": "사업·원본 등록과 재반입 처리",
     "phase": "구현",

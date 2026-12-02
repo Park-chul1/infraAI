@@ -1,0 +1,181 @@
+{
+  "synthetic_only": true,
+  "observations": [
+    {
+      "observation_id": "F20",
+      "pipe_id": "PIPE-SYN-001",
+      "inspection_id": "INS-SYN-001",
+      "run_id": "F",
+      "position": {
+        "raw_text": "20.00",
+        "transform_id": "TF",
+        "frame_id": "FRAME-100-v1",
+        "x_m": 20.0,
+        "error_bound_m": 0.1,
+        "progress_m": 20.0,
+        "status": "valid",
+        "flags": []
+      },
+      "code": "SYN_CRACK",
+      "code_version": "synthetic-v1",
+      "kind": "defect",
+      "canonical_clock": null,
+      "joint_id": null,
+      "shape": "point"
+    },
+    {
+      "observation_id": "F60",
+      "pipe_id": "PIPE-SYN-001",
+      "inspection_id": "INS-SYN-001",
+      "run_id": "F",
+      "position": {
+        "raw_text": "60.00",
+        "transform_id": "TF",
+        "frame_id": "FRAME-100-v1",
+        "x_m": 60.0,
+        "error_bound_m": 0.1,
+        "progress_m": 60.0,
+        "status": "valid",
+        "flags": []
+      },
+      "code": "SYN_JOINT",
+      "code_version": "synthetic-v1",
+      "kind": "defect",
+      "canonical_clock": 9,
+      "joint_id": "LANDMARK-12",
+      "shape": "point"
+    },
+    {
+      "observation_id": "R40",
+      "pipe_id": "PIPE-SYN-001",
+      "inspection_id": "INS-SYN-001",
+      "run_id": "R",
+      "position": {
+        "raw_text": "40.10",
+        "transform_id": "TR",
+        "frame_id": "FRAME-100-v1",
+        "x_m": 59.9,
+        "error_bound_m": 0.1,
+        "progress_m": 40.1,
+        "status": "valid",
+        "flags": []
+      },
+      "code": "SYN_JOINT",
+      "code_version": "synthetic-v1",
+      "kind": "defect",
+      "canonical_clock": 9,
+      "joint_id": "LANDMARK-12",
+      "shape": "point"
+    },
+    {
+      "observation_id": "R15",
+      "pipe_id": "PIPE-SYN-001",
+      "inspection_id": "INS-SYN-001",
+      "run_id": "R",
+      "position": {
+        "raw_text": "15.00",
+        "transform_id": "TR",
+        "frame_id": "FRAME-100-v1",
+        "x_m": 85.0,
+        "error_bound_m": 0.1,
+        "progress_m": 15.0,
+        "status": "valid",
+        "flags": []
+      },
+      "code": "SYN_LEAK",
+      "code_version": "synthetic-v1",
+      "kind": "defect",
+      "canonical_clock": null,
+      "joint_id": null,
+      "shape": "point"
+    },
+    {
+      "observation_id": "F_STATE",
+      "pipe_id": "PIPE-SYN-001",
+      "inspection_id": "INS-SYN-001",
+      "run_id": "F",
+      "position": {
+        "raw_text": "60.00",
+        "transform_id": "TF",
+        "frame_id": "FRAME-100-v1",
+        "x_m": 60.0,
+        "error_bound_m": 0.1,
+        "progress_m": 60.0,
+        "status": "valid",
+        "flags": []
+      },
+      "code": "SYN_JOINT_PRESENT",
+      "code_version": "synthetic-v1",
+      "kind": "state",
+      "canonical_clock": null,
+      "joint_id": null,
+      "shape": "point"
+    }
+  ],
+  "candidate": {
+    "left": "F60",
+    "right": "R40",
+    "outcome": "strong_candidate",
+    "reason": "position_code_clock_and_landmark",
+    "separation_m": 0.10000000000000142
+  },
+  "defect_groups": [
+    {
+      "members": [
+        "F20"
+      ],
+      "representative": "F20",
+      "reviewer": "synthetic-reviewer",
+      "reason": "synthetic visual match"
+    },
+    {
+      "members": [
+        "F60",
+        "R40"
+      ],
+      "representative": "F60",
+      "reviewer": "synthetic-reviewer",
+      "reason": "synthetic visual match"
+    },
+    {
+      "members": [
+        "R15"
+      ],
+      "representative": "R15",
+      "reviewer": "synthetic-reviewer",
+      "reason": "synthetic visual match"
+    }
+  ],
+  "coverage": {
+    "nominal_filmed_intervals": [
+      [
+        0.0,
+        100.0
+      ]
+    ],
+    "nominal_readable_intervals": [
+      [
+        0.0,
+        100.0
+      ]
+    ],
+    "nominal_unfilmed_intervals": [],
+    "guaranteed_readable_intervals": [
+      [
+        0.0,
+        100.0
+      ]
+    ],
+    "nominal_filmed_m": 100.0,
+    "nominal_readable_m": 100.0,
+    "nominal_unfilmed_m": 0.0,
+    "nominal_overlap_m": 20.0,
+    "filmed_nominal_complete": true,
+    "readable_complete": true,
+    "unresolved_runs": [],
+    "filmed_and_readable_are_lower_bounds": false,
+    "unfilmed_is_upper_bound": false
+  },
+  "sqlite_integrity_check": "ok",
+  "sqlite_foreign_key_errors": []
+}

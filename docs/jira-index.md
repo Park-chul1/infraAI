@@ -10,6 +10,7 @@
 | P04 | [SEWR-7 · 실사 한 건으로 수기 납품 기준본 구축](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-7) | 검수 담당 | SEWR-6 |
 | P05 | [SEWR-8 · 기능별 인수 기준과 첫 구현 범위 확정](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-8) | 제품 담당·판독자·검수자 | SEWR-6 · SEWR-7 |
 | P06 | [SEWR-19 · 하수관로 DB 구조·인수·운영 및 복구 계획 수립](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-19) | 데이터 아키텍트·운영 검수 | 공개 자료로 설계, SEWR-8에서 고객 조건 확인 |
+| P07 | [SEWR-23 · 정·역주행 및 nPASS 참조 설계·검증 코드 통합](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-23) | 데이터 아키텍트·코드 검수 | SEWR-19 기준선; SEWR-11/13·17에 후속 인계 |
 | D01 | [SEWR-9 · 사업·원본 등록과 재반입 처리](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-9) | 데이터 엔지니어 | SEWR-8 |
 | D02 | [SEWR-10 · 관로·맨홀 대장과 사업별 매핑 이력 구현](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-10) | 데이터 엔지니어 | SEWR-9 |
 | D03 | [SEWR-11 · 정·역주행 거리와 실제 조사범위 산출](https://hanyang-team-ldzgset2.atlassian.net/browse/SEWR-11) | 도메인 엔지니어 | SEWR-10 |
