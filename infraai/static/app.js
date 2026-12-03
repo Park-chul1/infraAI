@@ -431,7 +431,11 @@ function actor() {
   if (!trim("operator")) throw Error("판독자 이름을 입력하세요.");
   return trim("operator");
 }
-const uniqueId = prefix => prefix + "-" + crypto.randomUUID();
+// crypto.randomUUID exists only in secure contexts (https or localhost); on the office
+// network the workbench is plain http, so build a v4 UUID from getRandomValues instead.
+const uuid = () => crypto.randomUUID ? crypto.randomUUID() :
+  ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+const uniqueId = prefix => prefix + "-" + uuid();
 async function saveObservation() {
   if (staleDraft && editing) throw Error("서버의 최신 관측 기록을 다시 열어 수정하세요.");
   if (!run() || !trim("code")) throw Error("주행과 관측 코드를 지정하세요.");
