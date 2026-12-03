@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><title>관로 위치 지도 · infraAI</title>
+  <link rel="stylesheet" href="/static/map.css"><script defer src="/static/map.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><i aria-hidden="true"></i>infra<span>AI</span></div>
+    <strong class="title">관로 위치 지도</strong>
+    <span id="project-label"></span>
+    <nav><a id="to-work" href="/">판독 작업대</a><a id="to-intake" href="/intake">자료 반입</a></nav>
+  </header>
+  <div class="layout">
+    <aside>
+      <section>
+        <label>배경지도<select id="basemap"></select></label>
+        <label class="check"><input type="checkbox" id="hybrid"> 지명·도로 겹쳐 보기</label>
+        <p id="basemap-note" class="muted"></p>
+      </section>
+      <section>
+        <label>관로·맨홀 번호 찾기<input id="search" list="asset-ids" placeholder="예: 0007, MH-A" autocomplete="off"></label>
+        <datalist id="asset-ids"></datalist>
+        <div id="detail" class="detail" aria-live="polite"><p class="muted">지도에서 관로를 누르면 시점·종점 맨홀과 제원을 보여줍니다.</p></div>
+      </section>
+      <section>
+        <h2>위치 미확정 <span id="skipped-count">0</span></h2>
+        <ul id="skipped" class="skipped"></ul>
+      </section>
+      <details>
+        <summary>GIS 자료 반입 (GeoJSON·CSV)</summary>
+        <form id="import-form">
+          <p class="muted">발주처 하수도 GIS나 공공데이터포털 시설 자료를 관로·맨홀 대장으로 불러옵니다. 원 좌표와 속성은 원본 행으로 보관되고, 다른 출처의 같은 번호 시설은 덮어쓰지 않습니다.</p>
+          <label>파일<input type="file" id="gis-file" accept=".geojson,.json,.csv" required></label>
+          <label>자료 ID<input name="source_id" required placeholder="예: client-uis-2026"></label>
+          <label>판본<input name="version" required value="1"></label>
+          <label>제공기관<input name="provider" required placeholder="예: OO시 하수과"></label>
+          <label>이용허락<select name="license" id="license" required></select></label>
+          <label>좌표계<select name="crs" required>
+            <option value="5186">EPSG:5186 중부원점(GRS80)</option><option value="5185">EPSG:5185 서부원점(GRS80)</option>
+            <option value="5187">EPSG:5187 동부원점(GRS80)</option><option value="5188">EPSG:5188 동해원점(GRS80)</option>
+            <option value="5179">EPSG:5179 UTM-K</option><option value="5174">EPSG:5174 수정 중부원점(Bessel, 구 도면)</option>
+            <option value="4326">EPSG:4326 WGS84 경위도</option></select></label>
+          <label>CSV 인코딩<select name="encoding"><option value="utf-8-sig">UTF-8</option><option value="cp949">CP949 (공공데이터포털)</option></select></label>
+          <label>CSV 기본 시설 종류<select name="default_kind"><option value="manhole">맨홀(점)</option><option value="pipe">관로(시점·종점 맨홀 번호 열)</option></select></label>
+          <label>원본 자료 주소(선택)<input name="url" type="url"></label>
+          <button type="submit">반입</button>
+        </form>
+        <p id="import-status" role="status" aria-live="polite"></p>
+        <div id="catalog" class="catalog"></div>
+      </details>
+    </aside>
+    <main>
+      <div id="map" class="map" tabindex="0" aria-label="관로 위치 지도. 끌어서 이동, 휠로 확대">
+        <div id="tiles" class="tiles"></div>
+        <svg id="overlay" class="overlay" aria-hidden="true"></svg>
+        <div class="controls"><button type="button" id="zoom-in" aria-label="확대">+</button><button type="button" id="zoom-out" aria-label="축소">−</button><button type="button" id="fit" aria-label="전체 보기">⤢</button></div>
+        <div class="scale"><span id="scale-bar"></span><output id="scale-label"></output></div>
+        <div id="attribution" class="attribution"></div>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+    </main>
+  </div>
+</body>
+</html>
