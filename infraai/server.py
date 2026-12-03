@@ -9,8 +9,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from .basemap import TileProxy
 from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run, save_run_report
 from .csv_intake import import_csv_packet
+from .geo import release_geojson
+from .public_data import CATALOG, LICENSES, import_gis_assets
 from .exports import export_release, summarize_release
 from .survey_report import render_release, render_section_draft
 from .validator import validate_coding
@@ -25,6 +28,7 @@ ACTIONS = {
     **REVIEW_ACTIONS,
     "import_packet": import_packet,
     "import_csv_packet": import_csv_packet,
+    "import_gis_assets": import_gis_assets,
     "register_run": register_run,
     "save_asset": save_asset,
     "save_run": save_run,
@@ -39,11 +43,11 @@ class Workbench(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         logging.debug(format, *args)
 
-    def _reply(self, status, data, content_type, attachment=False, extra=None):
+    def _reply(self, status, data, content_type, attachment=False, extra=None, cache="no-store"):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "default-src 'self'; media-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'")
@@ -142,11 +146,22 @@ class Workbench(BaseHTTPRequestHandler):
             if self.server.model_jobs is None:
                 return self._json({"error": "추론 작업을 찾을 수 없습니다."}, 404)
             return self._json(self.server.model_jobs.get(parts[2], parts[4]))
+        elif path == "/api/basemap":
+            return self._json(self.server.tiles.providers())
+        elif path == "/api/public-catalog":
+            return self._json({"sources": CATALOG, "licenses": LICENSES})
+        elif len(parts) == 5 and parts[0] == "tiles":
+            z, x, y = (int(p.split(".")[0]) for p in parts[2:5])
+            status, content_type, data = self.server.tiles.tile(parts[1], z, x, y)
+            if status != 200:
+                return self._json({"error": data.decode()}, status)
+            return self._reply(200, data, content_type, cache="private, max-age=86400")
         elif path == "/demo-video.webm":
             return self._video()
         elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js", "/static/report.js", "/static/triage.js",
-                      "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js"):
-            name = {"/": "index.html", "/intake": "intake.html"}.get(path, parts[-1])
+                      "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js",
+                      "/map", "/static/map.html", "/static/map.js", "/static/map.css"):
+            name = {"/": "index.html", "/intake": "intake.html", "/map": "map.html"}.get(path, parts[-1])
             return self._reply(200, (STATIC / name).read_bytes(), mimetypes.guess_type(name)[0]+"; charset=utf-8")
         elif len(parts) >= 3 and parts[:2] == ["api", "projects"]:
             project = self.server.store.get(parts[2])
@@ -159,6 +174,8 @@ class Workbench(BaseHTTPRequestHandler):
                     return self._json(summarize_release(project["state"], parts[4]))
                 if parts[5] == "survey-report":
                     return self._reply(200, render_release(project["state"], parts[4]), "text/html; charset=utf-8")
+            if len(parts) == 4 and parts[3] == "map":
+                return self._json(project_map(project["state"]))
             if len(parts) == 4 and parts[3] == "validation":
                 return self._json(validate_coding(project["state"]))
             if len(parts) == 4 and parts[3] == "grade-proposal":
@@ -192,8 +209,28 @@ class Workbench(BaseHTTPRequestHandler):
     do_GET = do_HEAD = do_POST = _handle
 
 
-def make_server(store, port, model_jobs=None):
+def project_map(state):
+    """All placeable register assets of the project plus the sources that must be credited."""
+    collection = release_geojson({"assets": state.get("assets", {})})
+    credits = {}
+    for source_id, source in state.get("sources", {}).items():
+        latest = source.get("versions", {}).get(source.get("latest_version"), {})
+        provenance = latest.get("provenance")
+        if provenance:
+            credits[source_id] = {"provider": provenance.get("provider"), "license": provenance.get("license_label"),
+                                  "crs": provenance.get("crs"), "url": provenance.get("url"),
+                                  "version": source.get("latest_version")}
+    for feature in collection["features"]:
+        asset = state["assets"].get(feature["properties"]["asset_id"], {})
+        source = asset.get("source") or {}
+        feature["properties"].update(source_id=source.get("source_id"), node_source=asset.get("node_source"),
+                                     installed_on=asset.get("installed_on"))
+    return {**collection, "credits": credits}
+
+
+def make_server(store, port, model_jobs=None, tiles=None):
     server = ThreadingHTTPServer(("127.0.0.1", port), Workbench)
     server.store = store
     server.model_jobs = model_jobs
+    server.tiles = tiles or TileProxy()
     return server

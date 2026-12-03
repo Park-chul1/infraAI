@@ -17,6 +17,7 @@ RunPod에서 학습한 RT-DETRv2의 검토 후보를 보려면 작업대에서 *
 | 협력업체 자료를 받으면 확인할 항목 | [자료 인수표](docs/planning/source-register.md) · [필드 사전](docs/planning/field-dictionary.csv) · [매핑 초안](docs/planning/client-mapping.csv) · [구현 착수 판단표](docs/planning/scope-decision.md) |
 | 공개 자료로 바로 검산하는 항목 | [정부 판본별 기준](docs/planning/public-reference-profile.md) · [국내 발주 5건](docs/planning/public-evidence.md) · [지방정부 조사 DB 실측](docs/planning/public-inspection-dataset.md) · [점수 검산](docs/planning/reference-case.md) |
 | 일정, 역할, 구현 경계, 착수·종료 조건 | [개발 계획](docs/development-plan.md) |
+| 공개 하수관로 자료 출처·이용허락, 위성지도에서 관로 위치 찾기 | [공개 자료와 위치 지도](docs/planning/public-sewer-data.md) · 실행 후 `/map` |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
 | 기존 제품 대비 기능 격차와 이번에 메운 기능 | [기능 격차 점검](docs/planning/feature-gap.md) |
 | PipeRepair·해외 제품·국내 공공서식, 89개 원본 열, 기능 요구사항 FR01~08 | [조사와 필드 근거](docs/research-handoff.md) |
