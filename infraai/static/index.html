@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <title>infraAI · 하수관로 판독</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/workbench.css">
   <script src="/static/intake.js" defer></script>
   <script src="/static/app.js" defer></script>
 </head>
@@ -26,62 +27,72 @@
     <main>
       <div id="notice" role="status" aria-live="polite" hidden></div>
       <section id="page-work" aria-labelledby="work-title">
-        <div class="heading"><div><span class="label">판독 워크스페이스</span><h1 id="work-title">판독 작업대</h1></div>
-          <label class="actor">판독자 이름<input id="operator" value="판독자" required maxlength="80"></label>
-        </div>
-        <div class="toolbar">
-          <label>조사 주행<select id="run"></select></label><label>영상 파일<select id="media"></select></label>
-          <label class="file-button">로컬 영상 연결<input id="video-file" type="file" accept="video/*"></label>
+        <h1 id="work-title" class="visually-hidden">판독 작업대</h1>
+        <div class="cmdbar toolbar">
+          <label>주행<select id="run"></select></label>
+          <label>영상<select id="media"></select></label>
+          <label class="file-button">원본 연결<input id="video-file" type="file" accept="video/*"></label>
+          <div class="interval" role="group" aria-label="검토 구간">
+            <b>검토 구간</b><small id="interval-summary">—</small>
+            <button type="button" id="interval-start" title="현재 위치를 검토 시작점으로 (I)">시작 <kbd>I</kbd></button>
+            <button type="button" id="interval-save" title="시작점부터 현재 위치까지 검토 완료 (O)">종료 <kbd>O</kbd></button>
+          </div>
+          <label class="actor">판독자<input id="operator" value="판독자" required maxlength="80"></label>
         </div>
         <div class="desk">
-          <div class="left">
-            <article class="player">
-              <div class="player-head"><span class="indicator"></span><b id="video-label">영상</b><span id="media-kind"></span></div>
-              <div class="viewport"><video id="video" controls playsinline preload="metadata"></video><div id="candidate-box" hidden aria-hidden="true"></div><p id="video-empty" hidden></p></div>
-              <div class="transport"><output id="time">00:00.000</output><span id="frame"></span>
-                <button id="prev-frame" type="button" aria-label="이전 프레임">‹ 1F</button><button id="next-frame" type="button" aria-label="다음 프레임">1F ›</button></div>
-            </article>
-            <div class="interval">
-              <div><b>검토 구간</b><small id="interval-summary">—</small></div>
-              <button type="button" id="interval-start">시작점 지정</button><button type="button" id="interval-save">여기까지 검토</button>
-            </div>
-            <section class="panel model-panel" aria-labelledby="model-title">
-              <div class="card-heading"><h2 id="model-title">영상 모델 분석</h2>
-                <button type="button" id="analyze" class="primary" disabled>이 영상 분석</button></div>
-              <p id="model-info" class="muted">모델 연결 중</p>
-              <p id="inference-status" role="status" aria-live="polite"></p>
-            </section>
-            <section class="panel ledger">
-              <div class="tabs" role="group" aria-label="판독 기록 보기"><button data-ledger="observations" aria-pressed="true">관측 기록 <span id="obs-count">0</span></button><button data-ledger="candidates" aria-pressed="false">AI·OCR 후보 <span id="cand-count">0</span></button></div>
-              <div class="ledger-content" id="ledger-content"></div>
-            </section>
-          </div>
-          <section class="panel editor" aria-labelledby="editor-title">
-            <div class="card-heading"><h2 id="editor-title">관측 편집</h2><button type="button" id="new-obs" class="text-button">새 기록</button></div>
-            <form id="observation-form">
-              <p class="evidence-context" id="capture-info">관측에 연결할 장면을 선택하세요.</p>
-              <button class="capture-button" type="button" id="capture">현재 프레임 연결</button>
-              <p class="muted shortcut-help">단축키: Space 재생/정지 · ←/→ 1프레임 · Shift+←/→ 5초 · C 프레임 연결 · D 거리 추정 · / 코드 입력 · Ctrl+Enter 저장</p>
-              <label class="checkbox"><input id="allow-photo" type="checkbox"> 반출 가능한 사진으로 프레임 저장</label>
-              <div id="chips" class="chips"></div>
-              <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL 또는 이음부이탈" maxlength="80" required list="code-options"><datalist id="code-options"></datalist></label>
-              <div class="form-grid"><label>거리 (m)<span class="inline-field"><input id="distance" type="number" step="any" placeholder="미상"><button type="button" class="secondary small" id="estimate-distance" title="같은 영상의 기록된 거리와 주행 총거리로 현재 시각의 거리를 보간합니다">추정</button></span></label>
-              <label>등급<input id="grade" maxlength="40" placeholder="미정" list="grade-options"><datalist id="grade-options"><option value="소"><option value="중"><option value="대"></datalist></label></div>
-              <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option><option value="status">상태</option></select></label>
-              <label>본 식별자<input id="unit" placeholder="예: U-01" maxlength="100"></label></div>
-              <details><summary>연속 결함·시계 방향</summary>
-                <label>결함 그룹 ID<input id="group" maxlength="100"></label>
-                <label>연속점 역할<select id="series"><option value="">미지정</option><option value="start">시작</option><option value="middle">중간</option><option value="change">변곡</option><option value="end">종료</option></select></label>
-                <div class="form-grid"><label>시작 (시)<input id="clock-from" type="number" min="1" max="12"></label>
-                <label>끝 (시)<input id="clock-to" type="number" min="1" max="12"></label></div>
-                <div class="form-grid"><label>사분면<input id="quadrant" maxlength="20" placeholder="예: 상우하"></label>
-                <label>맨홀결함깊이 (m)<input id="defect-depth" type="number" step="any" min="0"></label></div>
-              </details>
-              <label>판독 메모<textarea id="notes" rows="2" placeholder="확인한 상태와 판단 근거"></textarea></label>
-              <button type="submit" class="primary" id="save-obs">관측 저장</button>
-            </form>
+          <article class="player">
+            <div class="player-head"><span class="indicator"></span><b id="video-label">영상</b><span id="media-kind"></span></div>
+            <div class="viewport"><video id="video" controls playsinline preload="metadata"></video><div id="candidate-box" hidden aria-hidden="true"></div><p id="video-empty" hidden></p></div>
+            <div class="transport"><output id="time">00:00.000</output><span id="frame"></span>
+              <button id="prev-frame" type="button" aria-label="이전 프레임" title="이전 프레임 (←)">‹ 1F</button><button id="next-frame" type="button" aria-label="다음 프레임" title="다음 프레임 (→)">1F ›</button></div>
+          </article>
+          <section class="panel ledger" aria-label="판독 기록">
+            <div class="tabs" role="group" aria-label="판독 기록 보기"><button data-ledger="observations" aria-pressed="true">관측 기록 <span id="obs-count">0</span></button><button data-ledger="candidates" aria-pressed="false">AI·OCR 후보 <span id="cand-count">0</span></button>
+              <span class="tabs-hint"><kbd>J</kbd>/<kbd>K</kbd> 이동</span></div>
+            <div class="ledger-content" id="ledger-content"></div>
           </section>
         </div>
+        <section class="entry" aria-labelledby="editor-title">
+          <h2 id="editor-title" class="visually-hidden">관측 편집</h2>
+          <form id="observation-form" class="entry-form">
+            <div class="entry-row">
+              <div class="evidence-cell">
+                <p class="evidence-context" id="capture-info">관측에 연결할 장면을 선택하세요.</p>
+                <div class="evidence-actions"><button class="capture-button" type="button" id="capture" title="현재 프레임을 근거로 연결 (C)">프레임 <kbd>C</kbd></button><div id="chips" class="chips"></div></div>
+              </div>
+              <label class="f-distance">거리 m<span class="inline-field"><input id="distance" type="number" step="any" placeholder="미상"><button type="button" class="secondary small" id="estimate-distance" title="같은 영상의 기록된 거리와 주행 총거리로 현재 시각의 거리를 보간합니다 (D)">D</button></span></label>
+              <label class="f-code"><span>관측 코드 <em>*</em></span><input id="code" placeholder="CL / 이음부이탈" maxlength="80" required list="code-options"><datalist id="code-options"></datalist></label>
+              <label class="f-grade">등급<input id="grade" maxlength="40" placeholder="미정" list="grade-options"><datalist id="grade-options"><option value="소"><option value="중"><option value="대"></datalist></label>
+              <label class="f-clock">시계 시작<input id="clock-from" type="number" min="1" max="12" placeholder="시"></label>
+              <label class="f-clock">끝<input id="clock-to" type="number" min="1" max="12" placeholder="시"></label>
+              <label class="f-cat">분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option><option value="status">상태</option></select></label>
+              <label class="f-unit">본<input id="unit" placeholder="U-01" maxlength="100"></label>
+              <label class="f-notes">판독 메모<input id="notes" placeholder="확인한 상태와 판단 근거" maxlength="2000"></label>
+              <div class="entry-actions">
+                <button type="submit" class="primary" id="save-obs">관측 저장</button>
+                <button type="button" id="new-obs" class="text-button" title="새 기록 (N)">새 기록 <kbd>N</kbd></button>
+              </div>
+            </div>
+            <details class="entry-more"><summary>연속 결함·사분면·사진 <kbd>M</kbd></summary>
+              <div class="entry-row">
+                <label class="f-unit">결함 그룹 ID<input id="group" maxlength="100"></label>
+                <label class="f-cat">연속점 역할<select id="series"><option value="">미지정</option><option value="start">시작</option><option value="middle">중간</option><option value="change">변곡</option><option value="end">종료</option></select></label>
+                <label class="f-unit">사분면<input id="quadrant" maxlength="20" placeholder="상우하"></label>
+                <label class="f-distance">맨홀결함깊이 m<input id="defect-depth" type="number" step="any" min="0"></label>
+                <label class="checkbox"><input id="allow-photo" type="checkbox"> 반출 가능한 사진으로 프레임 저장</label>
+              </div>
+            </details>
+          </form>
+        </section>
+        <footer class="statusbar">
+          <section class="model-panel" aria-labelledby="model-title">
+            <h2 id="model-title">모델</h2>
+            <button type="button" id="analyze" class="primary small" disabled>이 영상 분석</button>
+            <span id="model-info" class="muted">모델 연결 중</span>
+            <span id="inference-status" role="status" aria-live="polite"></span>
+          </section>
+          <p class="muted shortcut-help"><kbd>Space</kbd> 재생 <kbd>←</kbd><kbd>→</kbd> 1F <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 5초 <kbd>C</kbd> 프레임 <kbd>D</kbd> 거리 <kbd>/</kbd> 코드 <kbd>Enter</kbd> 저장 <kbd>Esc</kbd> 영상으로</p>
+        </footer>
       </section>
       <section id="page-assets" hidden>
         <div class="heading"><div><span class="label">프로젝트 데이터</span><h1>자료 대장</h1></div></div>

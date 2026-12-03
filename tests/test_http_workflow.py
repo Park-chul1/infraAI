@@ -185,7 +185,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(preview["revision"], saved["revision"])
 
     def test_http_entrypoints_and_stale_write(self):
-        for path in ("/", "/static/app.js", "/static/style.css", "/intake", "/static/intake.js", "/static/mapping.js"):
+        for path in ("/", "/static/app.js", "/static/style.css", "/static/workbench.css", "/intake", "/static/intake.js", "/static/mapping.js"):
             self.assertEqual(self.request("GET", path)[0], 200, path)
         self.assertEqual(self.request("GET", "/demo-video.webm", headers={"Range":"bytes=2-9"})[0], 206)
         self.assertEqual(self.request("POST", "/api/projects", {"id":"B"},

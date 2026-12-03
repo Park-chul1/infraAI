@@ -143,7 +143,7 @@ class Workbench(BaseHTTPRequestHandler):
             return self._json(self.server.model_jobs.get(parts[2], parts[4]))
         elif path == "/demo-video.webm":
             return self._video()
-        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/app.js",
+        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js",
                       "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js"):
             name = {"/": "index.html", "/intake": "intake.html"}.get(path, parts[-1])
             return self._reply(200, (STATIC / name).read_bytes(), mimetypes.guess_type(name)[0]+"; charset=utf-8")
