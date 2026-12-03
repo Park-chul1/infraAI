@@ -1,4 +1,4 @@
-"""Loopback-only HTTP API and browser workbench."""
+"""HTTP API and browser workbench: loopback by default, LAN with a team token."""
 
 import json
 import logging
@@ -7,7 +7,9 @@ import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from http.cookies import CookieError, SimpleCookie
+import hmac
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from .basemap import TileProxy
 from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run
@@ -91,12 +93,55 @@ class Workbench(BaseHTTPRequestHandler):
                     "Accept-Ranges": "bytes", "Content-Range": f"bytes {start}-{end}/{len(data)}"})
         self._reply(416, b"", "video/webm", extra={"Content-Range": f"bytes */{len(data)}"})
 
+    def _authorized(self):
+        token = self.server.token
+        if not token:
+            return True
+        offered = self.headers.get("X-InfraAI-Token") or ""
+        auth = self.headers.get("Authorization", "")
+        if auth.startswith("Bearer "):
+            offered = auth[7:]
+        cookies = SimpleCookie()
+        try:
+            cookies.load(self.headers.get("Cookie", ""))
+        except CookieError:
+            pass
+        if not offered and "infraai_token" in cookies:
+            offered = cookies["infraai_token"].value
+        return hmac.compare_digest(offered.encode(), token.encode())
+
+    def _login(self):
+        """Team-token sign-in for LAN use: sets an HttpOnly cookie, then back to the workbench."""
+        query = parse_qs(urlsplit(self.path).query)
+        offered = (query.get("token") or [""])[0]
+        if offered and hmac.compare_digest(offered.encode(), self.server.token.encode()):
+            return self._reply(303, b"", "text/plain", extra={
+                "Location": "/", "Set-Cookie": f"infraai_token={self.server.token}; Path=/; HttpOnly; SameSite=Strict"})
+        message = "<p style='color:#b42318'>접속 토큰이 맞지 않습니다.</p>" if offered else ""
+        page = ("<!doctype html><meta charset='utf-8'><title>infraAI 접속</title>"
+                "<body style='font-family:sans-serif;max-width:360px;margin:15vh auto'>"
+                "<h1 style='font-size:20px'>infraAI 판독 서버</h1>" + message +
+                "<form method='get' action='/login'><label>접속 토큰<br><input name='token' type='password' "
+                "autofocus style='width:100%;padding:6px'></label><p><button>접속</button></p></form>")
+        return self._reply(401 if offered else 200, page.encode(), "text/html; charset=utf-8")
+
     def _dispatch(self):
         host = self.headers.get("Host", "")
         allowed = {f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"}
-        if host not in allowed or (self.command == "POST" and self.headers.get("Origin") not in (None, "http://"+host)):
+        if self.server.token:
+            # LAN mode: any host name or IP of this PC, but every request needs the team token,
+            # so a page on another site (or a rebinding DNS name) has no credential to send.
+            allowed.add(host)
+        origin = self.headers.get("Origin")
+        if host not in allowed or (self.command == "POST" and origin not in (None, "http://"+host, "https://"+host)):
             return self._json({"error": "local origin required"}, 403)
         path = urlsplit(self.path).path
+        if self.server.token and path == "/login":
+            return self._login()
+        if not self._authorized():
+            if self.command == "GET" and not path.startswith("/api/"):
+                return self._reply(303, b"", "text/plain", extra={"Location": "/login"})
+            return self._json({"error": "접속 토큰이 필요합니다."}, 401)
         parts = [unquote(part) for part in path.strip("/").split("/")]
         if self.command == "POST":
             if (len(parts) == 8 and parts[:2] == ["api", "projects"]
@@ -223,8 +268,16 @@ def project_map(state):
     return {**collection, "credits": credits}
 
 
-def make_server(store, port, model_jobs=None, tiles=None):
-    server = ThreadingHTTPServer(("127.0.0.1", port), Workbench)
+LOOPBACK = ("127.0.0.1", "localhost", "::1")
+
+
+def make_server(store, port, model_jobs=None, tiles=None, host="127.0.0.1", token=None):
+    if host not in LOOPBACK and not token:
+        raise ValueError("루프백 밖으로 열 때는 접속 토큰(--token 또는 INFRAAI_TOKEN)이 필요합니다.")
+    if token is not None and len(token) < 16:
+        raise ValueError("접속 토큰은 16자 이상이어야 합니다.")
+    server = ThreadingHTTPServer((host, port), Workbench)
+    server.token = token
     server.store = store
     server.model_jobs = model_jobs
     server.tiles = tiles or TileProxy()

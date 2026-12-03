@@ -1,0 +1,22 @@
+# PostgreSQL for the office review server. Listens on this PC only (127.0.0.1);
+# colleagues reach the workbench over HTTP, never the database port.
+#   cp deploy/.env.example deploy/.env   # set a password, never commit .env
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: infraai
+      POSTGRES_USER: infraai
+      POSTGRES_PASSWORD: ${INFRAAI_DB_PASSWORD:?set INFRAAI_DB_PASSWORD in deploy/.env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - infraai-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infraai -d infraai"]
+      interval: 10s
+      retries: 5
+volumes:
+  infraai-pg:

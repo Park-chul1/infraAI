@@ -1,5 +1,7 @@
 import argparse
 import os
+import re
+import socket
 import sys
 from contextlib import closing
 from pathlib import Path
@@ -10,7 +12,7 @@ from .demo import ensure_demo
 from .model_config import local_model
 from .model_jobs import ModelJobs
 from .server import make_server
-from .store import Store
+from .pgstore import is_url, open_store
 
 
 def _code_thresholds(text):
@@ -26,10 +28,30 @@ def _code_thresholds(text):
     return result
 
 
+def _redact(target):
+    """Never print a database password to the console."""
+    return re.sub(r"://([^:/@]+):[^@]*@", r"://\1:***@", str(target))
+
+
+def _lan_addresses():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))  # no packet is sent; picks the LAN interface
+            return [probe.getsockname()[0]]
+    except OSError:
+        return []
+
+
 def main():
     parser = argparse.ArgumentParser(description="infraAI local CCTV review workbench")
-    parser.add_argument("--db", type=Path, default=Path.home() / ".local/share/infraai/review.sqlite3")
+    parser.add_argument("--db", default=os.environ.get("INFRAAI_DATABASE_URL")
+                        or str(Path.home() / ".local/share/infraai/review.sqlite3"),
+                        help="SQLite file path, or postgresql://user:pw@host/db (env INFRAAI_DATABASE_URL)")
     parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--host", default="127.0.0.1",
+                        help="bind address; 0.0.0.0 opens the workbench to the office network (needs --token)")
+    parser.add_argument("--token", default=os.environ.get("INFRAAI_TOKEN"),
+                        help="team access token for network use, 16+ chars (env INFRAAI_TOKEN)")
     parser.add_argument("--backup", type=Path, metavar="NEW_FILE",
                         help="create and verify a SQLite backup, then exit")
     parser.add_argument("--map-config", type=Path, default=None,
@@ -45,7 +67,9 @@ def main():
                         help='per-code minimum scores, e.g. LP=0.7,DS=0.5 (others use --threshold)')
     args = parser.parse_args()
     if args.backup:
-        print(backup_database(args.db, args.backup))
+        if is_url(args.db):
+            parser.error("PostgreSQL은 pg_dump로 백업하세요: pg_dump -Fc -f backup.dump <URL>")
+        print(backup_database(Path(args.db), args.backup))
         return
     config = {} if args.no_model else local_model()
     runtime = config.get("python")
@@ -54,14 +78,17 @@ def main():
             parser.error("설정된 모델 Python이 없습니다. model_config로 다시 지정하거나 --no-model을 사용하세요.")
         os.execv(runtime, [runtime, "-m", "infraai", *sys.argv[1:]])
     checkpoint = args.checkpoint or config.get("checkpoint")
-    args.db.parent.mkdir(parents=True, exist_ok=True)
-    with closing(Store(str(args.db))) as store:
+    with closing(open_store(args.db)) as store:
         ensure_demo(store)
         with closing(ModelJobs(store, checkpoint, args.device, args.sample_fps, args.threshold,
                                      args.code_thresholds)) as jobs, \
-                make_server(store, args.port, model_jobs=jobs,
-                            tiles=TileProxy(load_config(args.map_config))) as server:
-            print(f"infraAI  http://127.0.0.1:{server.server_port}  ({args.db})", flush=True)
+                make_server(store, args.port, model_jobs=jobs, tiles=TileProxy(load_config(args.map_config)),
+                            host=args.host, token=args.token) as server:
+            where = _redact(args.db)
+            print(f"infraAI  http://127.0.0.1:{server.server_port}  ({where})", flush=True)
+            if args.host not in ("127.0.0.1", "localhost", "::1"):
+                for address in _lan_addresses():
+                    print(f"  사내 접속  http://{address}:{server.server_port}/login", flush=True)
             try:
                 server.serve_forever()
             except KeyboardInterrupt:

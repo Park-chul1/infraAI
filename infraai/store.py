@@ -23,6 +23,14 @@ def _project_key(project_id):
     return project_id
 
 
+def new_state(project_id, initial=None):
+    state = {"project_id": project_id, "assets": {}, "runs": {},
+             "observations": {}, "candidates": {}, "releases": {}, "sources": {}}
+    if initial:
+        state.update({k: v for k, v in initial.items() if k != "project_id"})
+    return state
+
+
 class Store:
     """Each mutation appends one atomic snapshot, keeping every prior revision."""
 
@@ -58,10 +66,7 @@ class Store:
 
     def create(self, project_id, initial=None):
         project_id = _project_key(project_id)
-        state = {"project_id": project_id, "assets": {}, "runs": {},
-                 "observations": {}, "candidates": {}, "releases": {}, "sources": {}}
-        if initial:
-            state.update({k: v for k, v in initial.items() if k != "project_id"})
+        state = new_state(project_id, initial)
         with self._write():
             try:
                 self._db.execute("INSERT INTO project_revisions VALUES (?, 0, ?)",
@@ -92,6 +97,12 @@ class Store:
         with self._lock:
             number, content = self._snapshot(project_id, revision)
         return {"revision": number, "state": json.loads(content)}
+
+    def revisions(self):
+        """(project_id, revision, state_json) in order, for migration and verification."""
+        with self._lock:
+            return self._db.execute("SELECT project_id, revision, state_json FROM project_revisions "
+                                    "ORDER BY project_id, revision").fetchall()
 
     def mutate(self, project_id, expected_revision, callback):
         if type(expected_revision) is not int or expected_revision < 0:
