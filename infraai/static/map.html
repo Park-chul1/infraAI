@@ -25,6 +25,14 @@
         <div id="detail" class="detail" aria-live="polite"><p class="muted">지도에서 관로를 누르면 시점·종점 맨홀과 제원을 보여줍니다.</p></div>
       </section>
       <section>
+        <label class="check"><input type="checkbox" id="risk-toggle"> 싱크홀 위험 보기</label>
+        <label>격자 크기<select id="risk-cell"><option value="0">격자 끄기</option><option value="50">50 m</option><option value="100" selected>100 m</option><option value="250">250 m</option></select></label>
+        <div id="risk-legend" class="legend" hidden>
+          <span><i class="g1"></i>낮음</span><span><i class="g2"></i>다소 낮음</span><span><i class="g3"></i>보통</span><span><i class="g4"></i>높음</span><span><i class="g5"></i>매우 높음</span><span><i class="g0"></i>자료 부족</span>
+        </div>
+        <p id="risk-note" class="muted" hidden></p>
+      </section>
+      <section>
         <h2>위치 미확정 <span id="skipped-count">0</span></h2>
         <ul id="skipped" class="skipped"></ul>
       </section>

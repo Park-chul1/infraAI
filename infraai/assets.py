@@ -62,6 +62,8 @@ def save_asset(state, payload):
         value = row.get(name)
         if value is not None and _number(value, name) <= 0:
             raise ValueError(f"{name} must be positive when known")
+    if row.get("slope_pct") is not None:
+        _number(row["slope_pct"], "slope_pct")
     for name in ("structure_grade", "operation_grade"):
         value = row.get(name)
         if value is not None and (type(value) is not int or not 1 <= value <= 5):

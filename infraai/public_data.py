@@ -50,7 +50,8 @@ FIELD_CANDIDATES = {
     "material": ["관재질", "재질", "MOP_CDE", "material"],
     "length_m": ["연장", "연장(m)", "BYC_LEN", "length_m"],
     "installed_on": ["설치년도", "설치일자", "IST_YMD", "installed_on"],
-    "depth_m": ["심도", "맨홀심도", "HSI_DEP", "depth_m"],
+    "depth_m": ["심도", "맨홀심도", "관심도", "HSI_DEP", "depth_m"],
+    "slope_pct": ["구배", "구배(%)", "경사", "경사(%)", "slope_pct"],
     "x": ["X좌표", "x좌표", "X", "x", "경도", "lon", "TM_X"],
     "y": ["Y좌표", "y좌표", "Y", "y", "위도", "lat", "TM_Y"],
 }
@@ -266,6 +267,12 @@ def import_gis_assets(state, payload):
             diameter = _number(get("diameter_mm"))
             if diameter:
                 record["diameter_mm"] = diameter
+            depth = _number(get("depth_m"))
+            if depth:
+                record["depth_m"] = depth
+            slope = _number(get("slope_pct"))
+            if slope is not None:
+                record["slope_pct"] = slope
             length = _number(get("length_m"))
             if points:
                 record.update(geometry={"type": "LineString", "coordinates": [list(p) for p in points]},
