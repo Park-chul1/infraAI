@@ -696,6 +696,7 @@ for(const b of document.querySelectorAll("[data-page]")) b.addEventListener("cli
 for(const b of document.querySelectorAll("[data-ledger]")) b.addEventListener("click",()=>setLedger(b.dataset.ledger));
 el("project-name").textContent=projectId;
 el("intake-link").href="/intake?project="+encodeURIComponent(projectId);
+el("map-link").href="/map?project="+encodeURIComponent(projectId);
 el("history-asset").addEventListener("change",renderAssetHistory);
 el("run").addEventListener("change",()=>{
   runId=el("run").value;mediaId="";pendingSeek=null;resetEditor();populateSelectors();renderLedger();renderInterval();

@@ -5,6 +5,7 @@ from contextlib import closing
 from pathlib import Path
 
 from .backup import backup_database
+from .basemap import TileProxy, load_config
 from .demo import ensure_demo
 from .model_config import local_model
 from .model_jobs import ModelJobs
@@ -31,6 +32,8 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--backup", type=Path, metavar="NEW_FILE",
                         help="create and verify a SQLite backup, then exit")
+    parser.add_argument("--map-config", type=Path, default=None,
+                        help="local JSON with vworld_key (default ~/.config/infraai/map.json; never commit it)")
     models = parser.add_mutually_exclusive_group()
     models.add_argument("--checkpoint", type=Path, help="use verified local RunPod weights")
     models.add_argument("--no-model", action="store_true", help="open the manual review workbench")
@@ -56,7 +59,8 @@ def main():
         ensure_demo(store)
         with closing(ModelJobs(store, checkpoint, args.device, args.sample_fps, args.threshold,
                                      args.code_thresholds)) as jobs, \
-                make_server(store, args.port, model_jobs=jobs) as server:
+                make_server(store, args.port, model_jobs=jobs,
+                            tiles=TileProxy(load_config(args.map_config))) as server:
             print(f"infraAI  http://127.0.0.1:{server.server_port}  ({args.db})", flush=True)
             try:
                 server.serve_forever()

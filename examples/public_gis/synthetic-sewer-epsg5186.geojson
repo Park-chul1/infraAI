@@ -1,0 +1,15 @@
+{"type": "FeatureCollection",
+ "name": "합성 하수관로 예시 (EPSG:5186, 실제 시설 아님)",
+ "features": [
+  {"type": "Feature", "properties": {"시설구분": "맨홀", "관리번호": "SYN-MH-001", "심도": 2.1},
+   "geometry": {"type": "Point", "coordinates": [200000.0, 450000.0]}},
+  {"type": "Feature", "properties": {"시설구분": "맨홀", "관리번호": "SYN-MH-002", "심도": 2.4},
+   "geometry": {"type": "Point", "coordinates": [200045.0, 450030.0]}},
+  {"type": "Feature", "properties": {"시설구분": "맨홀", "관리번호": "SYN-MH-003", "심도": 2.9},
+   "geometry": {"type": "Point", "coordinates": [200100.0, 450020.0]}},
+  {"type": "Feature", "properties": {"시설구분": "관로", "관리번호": "SYN-P-001", "시점맨홀": "SYN-MH-001",
+   "종점맨홀": "SYN-MH-002", "관경": 450, "관재질": "흄관", "설치년도": "1998"},
+   "geometry": {"type": "LineString", "coordinates": [[200000.0, 450000.0], [200020.0, 450018.0], [200045.0, 450030.0]]}},
+  {"type": "Feature", "properties": {"시설구분": "관로", "관리번호": "SYN-P-002", "관경": 600, "관재질": "PE"},
+   "geometry": {"type": "LineString", "coordinates": [[200045.3, 450029.8], [200100.2, 450020.1]]}}
+ ]}
