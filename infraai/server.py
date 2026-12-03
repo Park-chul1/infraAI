@@ -157,7 +157,7 @@ class Workbench(BaseHTTPRequestHandler):
             return self._reply(200, data, content_type, cache="private, max-age=86400")
         elif path == "/demo-video.webm":
             return self._video()
-        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/app.js",
+        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js",
                       "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js",
                       "/map", "/static/map.html", "/static/map.js", "/static/map.css"):
             name = {"/": "index.html", "/intake": "intake.html", "/map": "map.html"}.get(path, parts[-1])

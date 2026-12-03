@@ -415,7 +415,7 @@ function renderEvidence() {
 }
 function resetEditor() {
   editing=null; staleDraft=false; evidence=[]; el("observation-form").reset();
-  renderEvidence();
+  renderEvidence(); renderLedger();
 }
 function editObservation(o) {
   resetEditor(); editing=o.id;
@@ -423,7 +423,7 @@ function editObservation(o) {
   for (const [field,key] of Object.entries({"code":"code","distance":"distance_m","grade":"grade","category":"category","unit":"unit_id","group":"group_id","series":"series_role","clock-from":"clock_from","clock-to":"clock_to","notes":"notes","quadrant":"quadrant","defect-depth":"defect_depth_m"})) {
     el(field).value=o[key] ?? "";
   }
-  renderEvidence();
+  renderEvidence(); renderLedger();
   if (evidence[0]) jump(evidence[0]);
   el("code").focus({preventScroll:true});
 }
@@ -455,6 +455,7 @@ async function saveObservation() {
   }
   await action("save_observation",payload);
   resetEditor(); setLedger("observations"); notice("관측 기록을 저장했습니다.");
+  if (document.activeElement && el("observation-form").contains(document.activeElement)) document.activeElement.blur();
 }
 
 function estimateDistance(nowMs) {
@@ -533,30 +534,78 @@ function candidateDescription(c) {
     named(c.decision || c.status || "pending")];
   return detail.filter(Boolean).join(" · ");
 }
+function clockText(o) {
+  if (o.clock_from == null && o.clock_to == null) return "";
+  return [o.clock_from, o.clock_to].filter(v => v != null).join("–");
+}
+function grid(columns, rows) {
+  const table = node("table", null, "grid"), colgroup = node("colgroup"), head = node("tr");
+  for (const [label, cls] of columns) {
+    const col = node("col"); if (cls) col.className = cls; colgroup.append(col);
+    head.append(node("th", label));
+  }
+  const thead = node("thead"); thead.append(head);
+  const tbody = node("tbody"); tbody.append(...rows);
+  table.append(colgroup, thead, tbody);
+  return table;
+}
+function gridRow(cells, open, current) {
+  const row = node("tr");
+  row.tabIndex = 0;
+  if (current) row.className = "current";
+  for (const cell of cells) {
+    if (cell instanceof Node) row.append(cell);
+    else { const [text, cls] = Array.isArray(cell) ? cell : [cell]; row.append(node("td", text ?? "", cls)); }
+  }
+  row.addEventListener("click", event => { if (!event.target.closest("button")) safely(open); });
+  row.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target === row) { event.preventDefault(); safely(open); }
+  });
+  return row;
+}
+const firstTime = item => item.evidence?.[0]?.time_ms ?? Infinity;
+function ledgerObservations() {
+  return values(state.observations).filter(o=>o.run_id===runId)
+    .sort((a,b)=>firstTime(a)-firstTime(b) || (a.distance_m ?? Infinity)-(b.distance_m ?? Infinity));
+}
 function renderLedger() {
-  const observations=values(state.observations).filter(o=>o.run_id===runId);
+  const observations=ledgerObservations();
   const candidates=values(state.candidates).filter(c=>c.run_id===runId && c.evidence?.some(e=>e.media_id===mediaId));
   el("obs-count").textContent=String(observations.length); el("cand-count").textContent=String(candidates.length);
   const list=el("ledger-content"); list.replaceChildren();
   if(selectedLedger==="observations") {
-    for(const o of observations) {
+    if(!observations.length) { list.append(empty("아직 이 주행의 관측 기록이 없습니다.")); return; }
+    const rows = observations.map(o => {
       const first=o.evidence?.[0];
-      const desc=[first ? first.media_id+" · "+time(first.time_ms) : "",o.distance_m==null?"거리 미상":o.distance_m+" m",o.notes].filter(Boolean).join(" / ");
-      list.append(record(o.code || o.id,desc,[button("열기",()=>editObservation(o))]));
-    }
-    if(!observations.length) list.append(empty("아직 이 주행의 관측 기록이 없습니다."));
+      const row = gridRow([
+        [first ? time(first.time_ms) : "—", "mono"],
+        [o.distance_m==null ? "미상" : Number(o.distance_m).toFixed(2), "num"],
+        o.code || o.id, o.grade ?? "", [clockText(o), "mono"], o.notes || ""
+      ], () => editObservation(o), o.id === editing);
+      row.title = [o.id, o.unit_id && "본 "+o.unit_id, o.notes].filter(Boolean).join(" · ");
+      row.dataset.observation = o.id;
+      return row;
+    });
+    list.append(grid([["시각","c-time"],["거리 m","c-dist"],["코드","c-code"],["등급","c-grade"],["시계","c-clock"],["메모",""]], rows));
   } else {
-    for(const c of candidates) {
-      const controls=[];
-      const ref = candidateEvidence(c);
-      if(ref) controls.push(button("원본 프레임",()=>{boxedCandidate=c;jump(ref);}));
-      controls.push(button("판단",()=>openCandidate(c)));
-      const code = c.proposal?.code;
-      const title = c.kind === "ocr" ? "OCR · "+Object.keys(c.proposal || {}).join(", ") :
-        code === "REVIEW" ? "검토 영역 · 결함 유형 미분류" : "결함 후보 · "+(code || "코드 미상");
-      list.append(record(title,candidateDescription(c),controls));
-    }
-    if(!candidates.length) list.append(empty("이 영상에 저장된 후보가 없습니다. 전체 영상을 보며 수동 관측을 기록할 수 있습니다."));
+    if(!candidates.length) { list.append(empty("이 영상에 저장된 후보가 없습니다. 전체 영상을 보며 수동 관측을 기록할 수 있습니다.")); return; }
+    const rows = candidates.map(c => {
+      const ref = candidateEvidence(c), p = c.proposal || {};
+      const actions = node("td", null, "actions");
+      if(ref) actions.append(button("원본 프레임",()=>{boxedCandidate=c;jump(ref);}));
+      actions.append(button("판단",()=>openCandidate(c)));
+      const code = p.code;
+      const title = c.kind === "ocr" ? "OCR · "+Object.keys(p).join(", ") :
+        code === "REVIEW" ? "검토 영역 · 미분류" : (code || "코드 미상");
+      const row = gridRow([
+        [ref ? time(ref.time_ms) : "—", "mono"], title,
+        [Number.isFinite(p.score) ? p.score.toFixed(3) : "", "num"],
+        named(c.decision || c.status || "pending"), actions
+      ], () => ref ? (boxedCandidate=c, jump(ref)) : openCandidate(c));
+      row.title = candidateDescription(c);
+      return row;
+    });
+    list.append(grid([["시각","c-time"],["후보",""],["점수","c-score"],["상태","c-state"],["","c-act"]], rows));
   }
 }
 function openCandidate(c) {
@@ -853,23 +902,43 @@ el("code").addEventListener("change", () => {
 renderCodeOptions();
 
 // Reading shortcuts (field programs are driven from the keyboard while the video plays).
-// Ignored while typing in a field, except Ctrl/Cmd+Enter which saves the observation.
+// Ignored while typing in a field, except Ctrl/Cmd+Enter (save) and Esc (leave the field).
+// Enter inside any field of the one-row form submits it through the form's own submit button.
+function stepObservation(delta) {
+  const list = ledgerObservations();
+  if (!list.length) return;
+  setLedger("observations");
+  const at = list.findIndex(o => o.id === editing);
+  const next = list[Math.max(0, Math.min(list.length-1, at < 0 ? (delta > 0 ? 0 : list.length-1) : at+delta))];
+  editObservation(next);
+  document.activeElement?.blur();
+  el("ledger-content").querySelector("tr.current")?.scrollIntoView({block:"nearest"});
+}
 document.addEventListener("keydown",e=>{
+  if (el("page-work").hidden || el("candidate-dialog").open) return;
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if ((e.ctrlKey||e.metaKey) && e.key==="Enter") {
     if (el("observation-form").offsetParent!==null) { e.preventDefault(); el("observation-form").requestSubmit(); }
     return;
   }
-  if (typing || e.altKey || e.ctrlKey || e.metaKey || !video.src) return;
-  if (e.key===" ") { e.preventDefault(); video.paused ? video.play() : video.pause(); }
-  else if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
+  if (e.key==="Escape" && typing) { e.preventDefault(); e.target.blur(); return; }
+  if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
+  const key=e.key.length===1 ? e.key.toLowerCase() : e.key;
+  if (key==="n") { e.preventDefault(); resetEditor(); el("code").focus(); return; }
+  if (key==="j" || key==="k") { e.preventDefault(); stepObservation(key==="j" ? 1 : -1); return; }
+  if (key==="m") { e.preventDefault(); const more=document.querySelector(".entry-more"); more.open=!more.open; if (more.open) el("group").focus(); return; }
+  if (key==="/") { e.preventDefault(); el("code").focus(); return; }
+  if (!video.src) return;
+  if (key===" ") { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (key==="ArrowLeft" || key==="ArrowRight") {
     e.preventDefault();
-    const sign=e.key==="ArrowLeft"?-1:1;
+    const sign=key==="ArrowLeft"?-1:1;
     if (e.shiftKey) video.currentTime=Math.max(0,Math.min(video.duration||0,video.currentTime+sign*5));
     else if (!el("prev-frame").disabled) stepFrame(sign);
     else video.currentTime=Math.max(0,video.currentTime+sign*0.1);
   }
-  else if (e.key==="c" || e.key==="C") { e.preventDefault(); el("capture").click(); }
-  else if (e.key==="d" || e.key==="D") { e.preventDefault(); el("estimate-distance").click(); }
-  else if (e.key==="/") { e.preventDefault(); el("code").focus(); }
-});
+  else if (key==="c") { e.preventDefault(); el("capture").click(); }
+  else if (key==="d") { e.preventDefault(); el("estimate-distance").click(); }
+  else if (key==="i") { e.preventDefault(); el("interval-start").click(); }
+  else if (key==="o") { e.preventDefault(); if (!el("interval-save").disabled) el("interval-save").click(); }
+}, true);
