@@ -61,18 +61,21 @@
             <form id="observation-form">
               <p class="evidence-context" id="capture-info">관측에 연결할 장면을 선택하세요.</p>
               <button class="capture-button" type="button" id="capture">현재 프레임 연결</button>
+              <p class="muted shortcut-help">단축키: Space 재생/정지 · ←/→ 1프레임 · Shift+←/→ 5초 · C 프레임 연결 · D 거리 추정 · / 코드 입력 · Ctrl+Enter 저장</p>
               <label class="checkbox"><input id="allow-photo" type="checkbox"> 반출 가능한 사진으로 프레임 저장</label>
               <div id="chips" class="chips"></div>
-              <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL" maxlength="80" required></label>
-              <div class="form-grid"><label>거리 (m)<input id="distance" type="number" step="any" placeholder="미상"></label>
-              <label>등급<input id="grade" maxlength="40" placeholder="미정"></label></div>
-              <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option></select></label>
+              <label>관측 코드 <em>*</em><input id="code" placeholder="예: CL 또는 이음부이탈" maxlength="80" required list="code-options"><datalist id="code-options"></datalist></label>
+              <div class="form-grid"><label>거리 (m)<span class="inline-field"><input id="distance" type="number" step="any" placeholder="미상"><button type="button" class="secondary small" id="estimate-distance" title="같은 영상의 기록된 거리와 주행 총거리로 현재 시각의 거리를 보간합니다">추정</button></span></label>
+              <label>등급<input id="grade" maxlength="40" placeholder="미정" list="grade-options"><datalist id="grade-options"><option value="소"><option value="중"><option value="대"></datalist></label></div>
+              <div class="form-grid"><label>분류<select id="category"><option value="">미지정</option><option value="structure">구조</option><option value="operation">운영</option><option value="status">상태</option></select></label>
               <label>본 식별자<input id="unit" placeholder="예: U-01" maxlength="100"></label></div>
               <details><summary>연속 결함·시계 방향</summary>
                 <label>결함 그룹 ID<input id="group" maxlength="100"></label>
                 <label>연속점 역할<select id="series"><option value="">미지정</option><option value="start">시작</option><option value="middle">중간</option><option value="change">변곡</option><option value="end">종료</option></select></label>
                 <div class="form-grid"><label>시작 (시)<input id="clock-from" type="number" min="1" max="12"></label>
                 <label>끝 (시)<input id="clock-to" type="number" min="1" max="12"></label></div>
+                <div class="form-grid"><label>사분면<input id="quadrant" maxlength="20" placeholder="예: 상우하"></label>
+                <label>맨홀결함깊이 (m)<input id="defect-depth" type="number" step="any" min="0"></label></div>
               </details>
               <label>판독 메모<textarea id="notes" rows="2" placeholder="확인한 상태와 판단 근거"></textarea></label>
               <button type="submit" class="primary" id="save-obs">관측 저장</button>
@@ -92,6 +95,9 @@
         <div class="heading"><div><span class="label">프로젝트 전체</span><h1>검수·납품</h1></div></div>
         <div class="review-layout">
           <div class="panel section-pad"><h2>검수 제출</h2><p>현재 프로젝트의 관측과 근거를 제출 시점의 판본으로 보관합니다.</p>
+            <div class="validation-box"><button type="button" class="secondary" id="run-validation">제출 전 판독 점검</button>
+              <p class="muted">등급·거리·근거 장면·시계방향 누락, 연장 초과, 코드표에 없는 코드, 0.3 m 이내 중복을 찾습니다. 제출을 막지 않습니다.</p>
+              <ol id="validation-list" class="validation-list"></ol></div>
             <form id="submission-form">
               <label>제출자<input id="submitter" required maxlength="80"></label>
               <details class="score-details"><summary>본별 등급 첨부 (선택)</summary>
@@ -100,6 +106,7 @@
                   <option value="manual_202601">2026.1 정부 매뉴얼 표 6.5</option>
                   <option value="hoengseong_kcs2017">횡성 공고 KCS 61 20 40:2017 표 8.3-2</option>
                 </select></label>
+                <button type="button" class="secondary" id="propose-grades">관측 점수로 본별 등급 제안 (2026.1 매뉴얼)</button>
                 <label>JSON 파일 불러오기<input type="file" id="score-file" accept=".json,application/json"></label>
                 <label>본별 등급 JSON<textarea id="scored-units" rows="5" spellcheck="false" placeholder="검수한 본별 행을 배열로 붙여넣으세요."></textarea></label>
                 <p class="muted">파일을 불러온 뒤 제출 전에 편집할 수 있습니다. 구조·운영 등급은 1~5의 정수이며, 출처 위치와 관련 관측 ID 목록을 함께 기록합니다.</p>

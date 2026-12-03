@@ -122,13 +122,17 @@ def _frames(path, sample_fps, stopped):
 
 
 class ModelJobs:
-    def __init__(self, store, checkpoint, device="auto", sample_fps=1., threshold=0.25):
+    def __init__(self, store, checkpoint, device="auto", sample_fps=1., threshold=0.25, code_thresholds=None):
         self.store = store
         self.checkpoint = checkpoint
         self.device = device
         self.sample_fps = float(sample_fps)
         self.threshold = float(threshold)
-        if not 0 <= self.sample_fps <= 30 or not 0 <= self.threshold <= 1:
+        # Per-code minimum scores, e.g. {"LP": 0.7} where field tests showed equipment
+        # hoses being proposed as protruding laterals. Codes not listed use `threshold`.
+        self.code_thresholds = {str(k): float(v) for k, v in (code_thresholds or {}).items()}
+        if not 0 <= self.sample_fps <= 30 or not 0 <= self.threshold <= 1 or not all(
+                0 <= v <= 1 for v in self.code_thresholds.values()):
             raise ValueError("샘플링은 0(전 프레임)~30 fps, 문턱값은 0~1이어야 합니다.")
         self._detector = None
         self._reason = None
@@ -155,6 +159,7 @@ class ModelJobs:
                     "checkpoint_sha256": getattr(detector, "checkpoint_sha256", None),
                     "device": getattr(detector, "device", self.device), "codes": list(getattr(detector, "codes", ())),
                     "sample_fps": self.sample_fps, "threshold": self.threshold,
+                    "code_thresholds": dict(sorted(self.code_thresholds.items())),
                     "max_upload_bytes": MAX_UPLOAD_BYTES, "max_candidates": MAX_CANDIDATES}
 
     def submit(self, project, run, media, stream, size):
@@ -194,11 +199,13 @@ class ModelJobs:
             if digest.hexdigest() != expected.lower():
                 raise ValueError("등록한 영상의 SHA-256과 일치하지 않습니다.")
             key = _signature([PIPELINE_VERSION, project, run, media, expected.lower(), info["checkpoint_sha256"],
-                              info["model_version"], self.threshold, self.sample_fps])
+                              info["model_version"], self.threshold, self.sample_fps]
+                             + ([sorted(self.code_thresholds.items())] if self.code_thresholds else []))
             job = {"id": key, "project_id": project, "run_id": run, "media_id": media,
                    "media_sha256": expected.lower(), "model_version": info["model_version"],
                    "checkpoint_sha256": info["checkpoint_sha256"], "pipeline_version": PIPELINE_VERSION,
                    "threshold": self.threshold, "sample_fps": self.sample_fps,
+                   **({"code_thresholds": dict(sorted(self.code_thresholds.items()))} if self.code_thresholds else {}),
                    "frames_processed": 0, "candidate_count": 0, "status": "queued", "error": None}
             with self._lock:
                 if self._stopped.is_set():
@@ -261,9 +268,10 @@ class ModelJobs:
         score = detection["score"]
         if type(score) not in (float, int) or not math.isfinite(score) or not 0 <= score <= 1:
             raise ValueError("모델의 후보 점수를 확인할 수 없습니다.")
-        if score < self.threshold:
-            return None
         code = detection["code"]
+        minimum = self.code_thresholds.get(code, self.threshold) if isinstance(code, str) else self.threshold
+        if score < minimum:
+            return None
         box = detection["bbox"]
         if not isinstance(code, str) or not code.strip() or len(box) != 4 or not all(
                 type(v) in (float, int) and math.isfinite(v) and 0 <= v <= 1 for v in box):
@@ -275,7 +283,7 @@ class ModelJobs:
         identity = [PIPELINE_VERSION, job["project_id"], job["run_id"], job["media_id"], job["media_sha256"],
                     job["checkpoint_sha256"], job["model_version"], str(instant), code, normalized_box]
         proposal = {"code": code, "score": score, "bbox": normalized_box, "pts": pts, "time_base": str(base),
-                    "threshold": self.threshold, "sample_fps": self.sample_fps,
+                    "threshold": minimum, "sample_fps": self.sample_fps,
                     "checkpoint_sha256": job["checkpoint_sha256"]}
         if code == "REVIEW":
             proposal["mapping_status"] = "미분류 · 판독자 확인 필요"

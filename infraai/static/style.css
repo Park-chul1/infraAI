@@ -790,3 +790,12 @@ dialog::backdrop {
   font-size: .85rem;
 }
 .model-panel{padding:12px 15px;margin:10px 0}.model-panel .card-heading{margin-bottom:5px}.model-panel p{margin:3px 0;font-size:.83rem;overflow-wrap:anywhere}#inference-status{color:var(--ink)}#candidate-box{position:absolute;pointer-events:none;border:2px solid #ffcb65;box-shadow:0 0 0 1px #1a252c;background:#ffcb650e}
+.validation-box{margin:0 0 12px}
+.validation-list{max-height:220px;overflow:auto;padding-left:20px;font-size:13px}
+.validation-list .issue-error{color:#b42318}
+.validation-list .issue-warning{color:#9a6700}
+.validation-list .issue-info{color:#555}
+.inline-field{display:flex;gap:4px}
+.inline-field input{flex:1;min-width:0}
+button.small{padding:2px 8px;font-size:12px}
+.shortcut-help{font-size:11px;margin:4px 0}

@@ -58,10 +58,14 @@ def save_asset(state, payload):
     kind = row.setdefault("kind", "pipe")
     if kind not in ("pipe", "manhole") or previous and previous["kind"] != kind:
         raise ValueError("asset kind must be pipe or manhole and cannot change")
-    for name in ("length_m", "depth_m", "diameter_mm", "width_mm", "height_mm"):
+    for name in ("length_m", "depth_m", "diameter_mm", "width_mm", "height_mm", "unit_length_m"):
         value = row.get(name)
         if value is not None and _number(value, name) <= 0:
             raise ValueError(f"{name} must be positive when known")
+    for name in ("structure_grade", "operation_grade"):
+        value = row.get(name)
+        if value is not None and (type(value) is not int or not 1 <= value <= 5):
+            raise ValueError(f"{name}은 1~5 정수로 입력합니다.")
     for name in ("installed_on", "completed_on"):
         _date(row.get(name), name)
     for name in ("upstream_node", "downstream_node"):

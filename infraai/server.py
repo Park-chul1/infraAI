@@ -12,6 +12,10 @@ from urllib.parse import unquote, urlsplit
 from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run
 from .csv_intake import import_csv_packet
 from .exports import export_release, summarize_release
+from .survey_report import render_release
+from .validator import validate_coding
+from .grading import propose_unit_grades
+from .phases import derive_state
 from .intake import import_packet, register_run
 from .review import ACTIONS as REVIEW_ACTIONS
 from .store import ConflictError
@@ -110,7 +114,15 @@ class Workbench(BaseHTTPRequestHandler):
                 return self._json(job, 202)
             body = self._body()
             if parts == ["api", "projects"]:
-                return self._json(self.server.store.create(body["id"]), 201)
+                copy = body.get("copy_from")
+                if copy is None:
+                    return self._json(self.server.store.create(body["id"]), 201)
+                if not isinstance(copy, dict):
+                    raise ValueError("copy_from must be an object")
+                source = self.server.store.get(copy["project"])
+                initial = derive_state(source["state"], source["revision"], copy.get("phase", "보수후"),
+                                       copy.get("release"))
+                return self._json(self.server.store.create(body["id"], initial), 201)
             if len(parts) == 5 and parts[:2] == ["api", "projects"] and parts[3] == "actions":
                 handler = ACTIONS[parts[4]]
                 revision = body["expected_revision"]
@@ -144,6 +156,12 @@ class Workbench(BaseHTTPRequestHandler):
                     return self._reply(200, export_release(project["state"], parts[4]), "application/zip", attachment=True)
                 if parts[5] == "summary":
                     return self._json(summarize_release(project["state"], parts[4]))
+                if parts[5] == "survey-report":
+                    return self._reply(200, render_release(project["state"], parts[4]), "text/html; charset=utf-8")
+            if len(parts) == 4 and parts[3] == "validation":
+                return self._json(validate_coding(project["state"]))
+            if len(parts) == 4 and parts[3] == "grade-proposal":
+                return self._json(propose_unit_grades(project["state"]))
             if len(parts) == 6 and parts[3] == "assets":
                 if parts[5] == "summary":
                     return self._json(asset_summary(project["state"], parts[4]))

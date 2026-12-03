@@ -364,6 +364,71 @@ def _report(summary, rows, evidence):
             '<a href="manifest.json">파일 해시 목록</a></p></html>').encode()
 
 
+REHAB_MIN_GRADE = 4  # 2026.1 매뉴얼 상태등급 4·5를 보수 검토 후보로 본다. 발주처 기준으로 조정.
+
+
+def _rehab_rows(summary, observations):
+    """보수 대상 선별 초안: reviewed unit grades only, never model scores.
+
+    The method column stays blank on purpose; excavation vs trenchless is an engineer's
+    call that depends on depth, traffic and the client's unit-price book.
+    """
+    codes = {o["observation_id"]: str(o["code"]) for o in observations}
+    rows, per = [], defaultdict(lambda: [0, 0, 0])
+    for u in summary["scoring"]["units"]:
+        worst = max(u["structure_grade"], u["operation_grade"])
+        key = (u["asset_id"], u["inspection_id"])
+        per[key][0] += 1
+        if worst < REHAB_MIN_GRADE:
+            continue
+        per[key][1] += 1
+        per[key][2] += worst >= 5
+        rows.append([u["asset_id"], u["inspection_id"], u["unit_id"], u["structure_grade"], u["operation_grade"],
+                     "긴급보수 검토" if worst >= 5 else "보수 검토",
+                     ", ".join(dict.fromkeys(codes.get(o, o) for o in u["observation_ids"])),
+                     ", ".join(u["observation_ids"]), ""])
+    pipes = [[a, i, n, t, round(100 * t / n, 1) if n else 0, e] for (a, i), (n, t, e) in sorted(per.items())]
+    return rows, pipes
+
+
+def _overall_rows(summary, per_pipe):
+    """사업 총괄: pipe count, lengths and the distribution of each pipe's worst reviewed grade."""
+    num = lambda v: v if isinstance(v, (int, float)) else 0
+    kinds = {a["asset_id"]: a.get("kind") for a in summary["assets"]}
+    manholes = [r for r in per_pipe if kinds.get(r[0]) == "manhole"]
+    per_pipe = [r for r in per_pipe if kinds.get(r[0]) != "manhole"]
+    rows = [["조사 관로 수", len(per_pipe)], ["조사 맨홀 수", len(manholes)],
+            ["관 연장 합계(m)", round(sum(num(r[2]) for r in per_pipe), 2)],
+            ["총주행거리 합계(m)", round(sum(num(r[3]) for r in per_pipe), 2)],
+            ["미주행거리 합계(m)", round(sum(num(r[4]) for r in per_pipe), 2)],
+            ["미완주 관로 수", sum(r[5] != "완주" for r in per_pipe)],
+            ["물리 결함 개소", summary["physical_defect_count"]]]
+    worst = {}
+    for u in summary["scoring"]["units"]:
+        if kinds.get(u["asset_id"]) == "manhole":
+            continue
+        key = (u["asset_id"], u["inspection_id"])
+        worst[key] = max(worst.get(key, 0), u["structure_grade"], u["operation_grade"])
+    for grade in range(1, 6):
+        rows.append([f"최고 본 등급 {grade}등급 관로 수", sum(v == grade for v in worst.values())])
+    rows.append(["등급 미산정 관로 수", sum((r[0], r[1]) not in worst for r in per_pipe)])
+    return rows
+
+
+def _pipe_properties(summary, observations):
+    worst, defects = {}, defaultdict(set)
+    for u in summary["scoring"]["units"]:
+        w = worst.setdefault(u["asset_id"], [0, 0])
+        w[0], w[1] = max(w[0], u["structure_grade"]), max(w[1], u["operation_grade"])
+    for o in observations:
+        if not o["status_record"]:
+            defects[o["asset_id"]].add(o["physical_group_key"])
+    ids = set(worst) | set(defects)
+    return {a: {"worst_structure_grade": worst.get(a, [None, None])[0] or None,
+                "worst_operation_grade": worst.get(a, [None, None])[1] or None,
+                "physical_defect_count": len(defects[a])} for a in ids}
+
+
 def _anomaly_workbook(summary, observations, evidence):
     """Excel 이상항목 집계표: the spreadsheet half of the usual delivery pair."""
     defects = [o for o in observations if not o["status_record"]]
@@ -393,6 +458,22 @@ def _anomaly_workbook(summary, observations, evidence):
     unresolved = [[o["asset_id"], o["inspection_id"], o["run_id"], o["observation_id"], o["code"],
                    o["raw_distance"], o["distance_m"], POSITION_STATUS_LABELS[o["position_status"]]]
                   for o in observations if o["position_status"] != "normalized"]
+    grade_by = {(g["asset_id"], g["inspection_id"]): g for g in summary["scoring"]["sections"]}
+    counts = defaultdict(lambda: [0, set()])
+    for o in defects:
+        counts[(o["asset_id"], o["inspection_id"])][0] += 1
+        counts[(o["asset_id"], o["inspection_id"])][1].add(o["physical_group_key"])
+    per_pipe = []
+    for s in summary["sections"]:
+        key = (s["asset_id"], s["inspection_id"])
+        g = grade_by.get(key, {})
+        per_pipe.append([s["asset_id"], s["inspection_id"], s["length_m"], s["travel_m"], s["unfilmed_m"],
+                         {True: "완주", False: "미완주"}.get(s["complete"], "확인 필요"),
+                         counts[key][0], len(counts[key][1]),
+                         float(g["structure_grade"]) if g else "미산정",
+                         float(g["operation_grade"]) if g else "미산정"])
+    rehab, rehab_pipes = _rehab_rows(summary, observations)
+    overall = _overall_rows(summary, per_pipe)
     info = [["사업", summary["project_id"]], ["납품 판본", summary["release_id"]],
             ["상태", "승인" if summary["status"] == "approved" else "조건부 승인"],
             ["검수자", summary["approved_by"]], ["승인 시각", summary["approved_at"]],
@@ -404,12 +485,19 @@ def _anomaly_workbook(summary, observations, evidence):
     return workbook([
         ("개요", ["항목", "값"], info),
         ("이상항목집계", ["보고서", "시설", "조사", "이상항목", "등급", "관측 행", "물리 결함 개소"], tally),
+        ("관로별요약", ["관로", "조사", "연장(m)", "총주행거리(m)", "미주행거리(m)", "완주여부", "결함 관측 행",
+                    "물리 결함 개소", "구조적 상태등급", "운영적 상태등급"], per_pipe),
         ("관측상세", ["보고서", "시설", "조사", "방향", "주행", "관측", "이상항목", "등급", "분류", "원문 거리",
                    "주행거리(m)", "상류기준 위치(m)", "위치 상태", "시계 시작", "시계 끝", "연속결함", "비고",
                    "근거 영상 시각"], detail),
         ("조사범위", ["시설", "조사", "연장(m)", "주행 합계(m)", "촬영(m)", "판독가능(m)", "미촬영(m)",
                   "판독불가(m)", "중복(m)", "완주", "확인 필요 주행"], sections),
         ("위치미확정", ["시설", "조사", "주행", "관측", "이상항목", "원문 거리", "주행거리(m)", "사유"], unresolved),
+        ("사업총괄", ["구분", "값"], overall),
+        ("보수검토", ["관로", "조사", "본", "구조등급", "운영등급", "검토구분", "이상항목", "관측", "보수공법(검토자 기입)"],
+         rehab),
+        ("관로별보수", ["관로", "조사", "등급 산정 본 수", "검토 대상 본 수", "대상 비율(%)", "긴급 검토 본 수"],
+         rehab_pipes),
     ])
 
 
@@ -444,6 +532,16 @@ def export_release(state, release_id):
     for name, (rows, fields) in tables.items():
         files[name + ".csv"] = _csv(rows, fields)
     files["anomaly-summary.xlsx"] = _anomaly_workbook(summary, observations, evidence)
+    from .survey_report import render_release
+    try:
+        files["survey-report.html"] = render_release(state, release_id)
+    except ValueError:
+        pass  # manhole-only releases have no pipe report pages
+    from .geo import dumps, release_geojson
+    collection = release_geojson(r, _pipe_properties(summary, observations))
+    files["assets.geojson"] = dumps(collection)
+    from .shapefile import release_layers
+    files.update(release_layers(collection))
     files["summary.json"] = (_json(summary) + "\n").encode()
     files["records.json"] = (_json({"observations": observations, "groups": groups, "evidence": evidence}) + "\n").encode()
     files["README.txt"] = (
@@ -452,8 +550,11 @@ def export_release(state, release_id):
         "reports.csv → observation_ids → observations.csv → evidence.csv 순서로 원행을 찾습니다.\n"
         "external_reference는 승인 환경에서 원본 파일을 연결해야 하며, withheld는 반출하지 않은 근거입니다.\n"
         "bundled_synthetic은 ZIP에 포함된 합성 영상입니다. photo_path가 있으면 동봉된 캡처입니다.\n"
-        "anomaly-summary.xlsx는 이상항목 집계·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
+        "anomaly-summary.xlsx는 이상항목 집계·관로별 요약·관측 상세(상류 기준 정렬)·조사범위·위치 미확정 시트입니다.\n"
+        "survey-report.html은 관로별 현황 조사 보고서(조사표·관로 도식·사진대장)입니다. 브라우저에서 A4로 인쇄해 PDF로 저장합니다.\n"
         "report.html은 브라우저 인쇄에서 PDF로 저장할 수 있습니다. 발주처 고유 양식은 별도 검증 대상입니다.\n"
+        "assets.geojson은 좌표가 입력된 맨홀(점)과 양 끝 맨홀 좌표가 있는 관로(선)입니다. 좌표가 없어 빠진 시설은 skipped에 사유와 함께 남깁니다. 같은 내용을 gis/ 폴더에 SHP(WGS84, UTF-8)로도 넣습니다.\n"
+        "anomaly-summary.xlsx의 보수검토 시트는 검수된 본별 등급 4 이상만 나열한 초안이며 공법은 검토자가 기입합니다.\n"
         "grades.csv는 검수자가 출처를 지정한 본별 등급만 담습니다. 미산정은 0등급이 아닙니다.\n"
         "숫자처럼 보이는 식별자와 원문은 records.json에서 확인하세요. CSV는 텍스트 열로 가져오세요.\n"
         "각 파일 바이트의 SHA-256을 manifest.json의 files와 비교해 무결성을 확인할 수 있습니다.\n"

@@ -38,6 +38,47 @@ class WorkflowTests(unittest.TestCase):
         finally:
             client.close()
 
+    def test_report_workflow_endpoints(self):
+        base = "/api/projects/demo"
+        revision = json.loads(self.request("GET", base)[1])["revision"]
+
+        def action(name, payload):
+            nonlocal revision
+            status, body = self.request("POST", base+"/actions/"+name,
+                                        {"expected_revision": revision, "payload": payload})
+            self.assertEqual(status, 200, body[:1000])
+            revision = json.loads(body)["revision"]
+
+        action("save_project_info", {"project_name": "합성 사업", "client": "합성 발주처",
+                                     "period_start": "2026-11-01"})
+        action("save_code_labels", {"labels": {"CL": {"label": "균열길이", "facility": "관로"}}})
+        action("decide_candidate", {"id": "proposal-1", "decision": "reject", "actor": "판독자"})
+        action("save_observation", {"id": "o1", "run_id": "run-forward", "actor": "판독자", "code": "CL",
+                                    "grade": "중", "unit_id": "1", "structure_score": 28,
+                                    "evidence": [{"media_id": "media-demo", "time_ms": 2200, "export_allowed": True}]})
+        status, body = self.request("GET", base+"/validation")
+        self.assertEqual(status, 200)
+        messages = [i["message"] for i in json.loads(body)["issues"]]
+        self.assertTrue(any("주행거리" in m for m in messages), messages)
+        status, body = self.request("GET", base+"/grade-proposal")
+        proposal = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertEqual([u["structure_grade"] for u in proposal["scored_units"]], [3])
+        action("mark_reviewed", {"run_id": "run-forward", "media_id": "media-demo",
+                                 "start_ms": 0, "end_ms": 6000, "actor": "판독자"})
+        units = [{k: v for k, v in u.items() if k not in ("structure_score", "operation_score")}
+                 for u in proposal["scored_units"]]
+        action("submit_review", {"id": "r1", "actor": "판독자", "scoring_profile": proposal["scoring_profile"],
+                                 "scored_units": units})
+        action("decide_review", {"id": "r1", "actor": "검수자", "role": "reviewer", "decision": "approve"})
+        status, html = self.request("GET", base+"/releases/r1/survey-report")
+        self.assertEqual(status, 200, html[:300])
+        self.assertIn("합성 사업", html.decode())
+        status, data = self.request("GET", base+"/releases/r1/export")
+        with ZipFile(io.BytesIO(data)) as z:
+            self.assertIn("assets.geojson", z.namelist())
+            self.assertIn("survey-report.html", z.namelist())
+
     def test_demo_review_to_portable_export_and_restore(self):
         base = "/api/projects/demo"
         project = json.loads(self.request("GET", base)[1])

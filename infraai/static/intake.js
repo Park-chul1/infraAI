@@ -116,6 +116,8 @@ function startIntake() {
     const assets = Object.keys(state.assets || {}), runs = Object.keys(state.runs || {});
     const sources = Object.entries(state.sources || {});
     byId("counts").textContent = '원본 ' + sources.length + '종 · 시설 ' + assets.length + '개 · 주행 ' + runs.length + '건';
+    const info = state.project_info || {};
+    for (const input of byId("info").elements) if (input.name) input.value = info[input.name] || "";
     const selectAsset = runForm.elements.asset_id, selected = selectAsset.value;
     selectAsset.replaceChildren(new Option(assets.length ? "시설 선택" : "시설을 먼저 등록하세요", ""));
     assets.forEach(key => selectAsset.add(new Option(key, key)));
@@ -164,7 +166,7 @@ function startIntake() {
   }
 
   function switchTab(name) {
-    for (const form of [sourceForm, assetForm, runForm]) form.hidden = form.getAttribute("id") !== name;
+    for (const form of [byId("info"), sourceForm, assetForm, runForm]) form.hidden = form.getAttribute("id") !== name;
     document.querySelectorAll("[data-tab]").forEach(button => {
       button.setAttribute("aria-pressed", String(button.dataset.tab === name));
     });
@@ -184,11 +186,19 @@ function startIntake() {
       setSourceFormat();
       byId("selected-media").replaceChildren();
     }
-    const value = create ? await request("/api/projects", "POST", {id}) : await request(endpoint(id));
+    let body = {id};
+    if (create === "derive") {
+      const from = projectForm.elements.copy_project.value.trim();
+      if (!from || from === id) throw new Error("복사할 원래 사업 ID와 다른 새 사업 ID를 입력하세요.");
+      body = {id, copy_from:{project:from, phase:projectForm.elements.copy_phase.value}};
+    }
+    const value = create ? await request("/api/projects", "POST", body) : await request(endpoint(id));
     showProject(id, value);
-    notice(create ? "새 사업을 만들었습니다." : "사업을 열었습니다.");
+    notice(create === "derive" ? "원래 사업의 대장과 사업 정보를 복사해 새 사업을 만들었습니다." :
+      create ? "새 사업을 만들었습니다." : "사업을 열었습니다.");
   }
-  projectForm.onsubmit = e => { e.preventDefault(); task(() => openProject(e.submitter?.name === "create")); };
+  projectForm.onsubmit = e => { e.preventDefault(); const name = e.submitter?.name;
+    task(() => openProject(name === "derive" ? "derive" : name === "create")); };
 
   function locator(form) {
     const selected = form.elements.source_version.value;
@@ -252,15 +262,26 @@ function startIntake() {
     const f = assetForm, id = f.elements.id.value.trim(), kind = f.elements.kind.value;
     if (!id || Object.hasOwn(snapshot.state.assets, id)) throw new Error("새 시설 ID를 입력하세요. 기존 시설과 같은 ID입니다.");
     const payload = {id, kind};
-    for (const name of ["material","shape","installed_on","completed_on","upstream_node","downstream_node"]) {
+    for (const name of ["material","shape","installed_on","completed_on","upstream_node","downstream_node",
+      "facility_class","sewer_type","treatment_area","drainage_area","drainage_subarea","location",
+      "manhole_type","invert","size","ladder","addr_sido","addr_gugun","addr_dong","addr_jibun","addr_rest",
+      "drainage_system"]) {
       if (f.elements[name].value.trim()) payload[name] = f.elements[name].value.trim();
     }
-    for (const name of ["length_m","depth_m","diameter_mm","width_mm","height_mm"]) {
+    for (const name of ["length_m","depth_m","diameter_mm","width_mm","height_mm","unit_length_m"]) {
       const n = number(f, name);
       if (n !== null) {
         if (n <= 0) throw new Error("시설의 측정값은 양수로 입력하고, 미확인 값은 비워 두세요.");
         payload[name] = n;
       }
+    }
+    for (const name of ["lat","lon","burial_years","manhole_el"]) { const n = number(f, name); if (n !== null) payload[name] = n; }
+    for (const name of ["structure_grade","operation_grade"]) {
+      const n = number(f, name);
+      if (n === null) continue;
+      if (kind !== "manhole") throw new Error("관로 등급은 본별 등급으로 산정합니다. 상태등급 칸은 맨홀에만 입력하세요.");
+      if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error("맨홀 상태등급은 1~5의 정수입니다.");
+      payload[name] = n;
     }
     if (kind === "manhole" && payload.length_m || kind === "pipe" && payload.depth_m) throw new Error("연장은 관로, 깊이는 맨홀에 입력하세요.");
     if (payload.shape === "circular" && (payload.width_mm || payload.height_mm) || payload.shape === "box" && payload.diameter_mm)
@@ -317,8 +338,10 @@ function startIntake() {
     if (!id || !payload.inspection_id || !payload.asset_id) throw new Error("시설·조사 회차·주행 ID를 입력하세요.");
     if (payload.origin_known && payload.direction === "unknown") throw new Error("방향을 확인한 뒤 거리계 영점을 지정하세요.");
     payload.unreadable = unreadableDistances(f.elements.unreadable.value, payload.distance_m);
-    const reason = f.elements.stop_reason.value.trim();
-    if (reason) payload.stop_reason = reason;
+    for (const name of ["stop_reason","incomplete_note","surveyor","purpose","report_id","contractor"]) {
+      const value = f.elements[name].value.trim();
+      if (value) payload[name] = value;
+    }
     if (!files.length || files.some(file => !file.size)) throw new Error("비어 있지 않은 영상 파일을 선택하세요.");
     const ref = locator(f), fps = number(f, "fps"), exportAllowed = f.elements.photo_allowed.checked;
     if (fps !== null && fps <= 0) throw new Error("FPS는 양수를 입력하거나 비워 두세요.");
@@ -345,6 +368,14 @@ function startIntake() {
     const saved = result.status === "unchanged" ? " · 동일한 주행이 이미 등록됐습니다." : " 등록 완료.";
     notice("주행 " + id + saved + " 영상 " + files.length + "개를 판독 작업대에서 연결하세요." +
       (payload.media.some(m => m.duration_ms === null) ? " 읽을 수 없는 재생시간은 미확인으로 보관했습니다." : ""));
+  }); };
+
+  const infoForm = byId("info");
+  infoForm.onsubmit = e => { e.preventDefault(); task(async () => {
+    const payload = {};
+    for (const input of infoForm.elements) if (input.name) payload[input.name] = input.value.trim();
+    await action("save_project_info", payload);
+    notice("사업 정보를 저장했습니다. 다음 제출 판본부터 보고서에 반영됩니다.");
   }); };
 
   window.infraaiIntake = {action, task, notice, getSnapshot: () => snapshot, getProject: () => project};

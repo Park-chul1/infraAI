@@ -115,7 +115,7 @@ function updateProject(data) {
   el("connection").textContent = "연결됨 · r" + revision;
   el("project-name").textContent = projectId;
   populateSelectors();
-  renderLedger(); renderAssets(); renderReleases(); renderInterval();
+  renderLedger(); renderAssets(); renderReleases(); renderInterval(); renderCodeOptions();
 }
 async function action(name, payload) {
   if (revision == null) throw Error("프로젝트를 먼저 불러오세요.");
@@ -420,7 +420,7 @@ function resetEditor() {
 function editObservation(o) {
   resetEditor(); editing=o.id;
   evidence=(o.evidence || []).map(e=>({...e}));
-  for (const [field,key] of Object.entries({"code":"code","distance":"distance_m","grade":"grade","category":"category","unit":"unit_id","group":"group_id","series":"series_role","clock-from":"clock_from","clock-to":"clock_to","notes":"notes"})) {
+  for (const [field,key] of Object.entries({"code":"code","distance":"distance_m","grade":"grade","category":"category","unit":"unit_id","group":"group_id","series":"series_role","clock-from":"clock_from","clock-to":"clock_to","notes":"notes","quadrant":"quadrant","defect-depth":"defect_depth_m"})) {
     el(field).value=o[key] ?? "";
   }
   renderEvidence();
@@ -447,15 +447,42 @@ async function saveObservation() {
     const previousGrade=state.observations?.[editing]?.grade;
     payload.grade=(previousGrade!==undefined && String(previousGrade)===trim("grade")) ? previousGrade : trim("grade");
   }
-  for (const [field,key] of Object.entries({distance:"distance_m","clock-from":"clock_from","clock-to":"clock_to"})) {
+  for (const [field,key] of Object.entries({distance:"distance_m","clock-from":"clock_from","clock-to":"clock_to","defect-depth":"defect_depth_m"})) {
     const n=numberOrNull(el(field).value); if(n!==null) payload[key]=n;
   }
-  for (const [field,key] of Object.entries({category:"category",unit:"unit_id",group:"group_id",series:"series_role",notes:"notes"})) {
+  for (const [field,key] of Object.entries({category:"category",unit:"unit_id",group:"group_id",series:"series_role",notes:"notes",quadrant:"quadrant"})) {
     if(trim(field)) payload[key]=trim(field);
   }
   await action("save_observation",payload);
   resetEditor(); setLedger("observations"); notice("관측 기록을 저장했습니다.");
 }
+
+function estimateDistance(nowMs) {
+  // Piecewise-linear guess between distances already recorded on this video. The camera
+  // stops and reverses, so this is only a starting value for the reader to correct.
+  const r=run(); if(!r) throw Error("주행을 먼저 선택하세요.");
+  const media=r.media || []; const index=media.findIndex(m=>m.id===mediaId);
+  const anchors=[];
+  if(index===0) anchors.push([0,0]);
+  for (const o of Object.values(state.observations || {})) {
+    if (o.run_id!==runId || typeof o.distance_m!=="number" || o.id===editing) continue;
+    for (const e of o.evidence || []) if (e.media_id===mediaId) anchors.push([e.time_ms,Math.abs(o.distance_m)]);
+  }
+  const duration=media[index]?.duration_ms;
+  if (index===media.length-1 && typeof r.distance_m==="number" && duration) anchors.push([duration,Math.abs(r.distance_m)]);
+  anchors.sort((a,b)=>a[0]-b[0]);
+  if (anchors.length<2) throw Error("추정에는 이 영상에 거리 기록 2개 이상(또는 주행 총거리와 영상 길이)이 필요합니다.");
+  let lo=anchors[0], hi=anchors[anchors.length-1];
+  for (let i=0;i<anchors.length-1;i++) if (anchors[i][0]<=nowMs && nowMs<=anchors[i+1][0]) {lo=anchors[i];hi=anchors[i+1];break;}
+  if (nowMs<lo[0]||nowMs>hi[0]) throw Error("현재 시각이 기록된 거리 범위 밖입니다.");
+  const value = hi[0]===lo[0] ? lo[1] : lo[1]+(hi[1]-lo[1])*(nowMs-lo[0])/(hi[0]-lo[0]);
+  return Math.round(value*100)/100;
+}
+el("estimate-distance").addEventListener("click",()=>safely(async()=>{
+  const value=estimateDistance(Math.round(video.currentTime*1000)||0);
+  el("distance").value=value;
+  notice("추정 거리 "+value+" m를 넣었습니다. 화면의 거리 표시로 확인하세요.");
+}));
 
 function renderInterval() {
   const spans=(state.reviewed_intervals || []).filter(v=>v.run_id===runId && v.media_id===mediaId);
@@ -651,6 +678,7 @@ function renderReleases() {
     const actions=[];
     if(["approved","conditional","conditionally_approved"].includes(r.status)){
       const a=node("a","납품 ZIP","button-link");a.href=endpoint+"/releases/"+encodeURIComponent(r.id)+"/export";a.download="";actions.push(a);
+      const report=node("a","조사 보고서","button-link");report.href=endpoint+"/releases/"+encodeURIComponent(r.id)+"/survey-report";report.target="_blank";report.rel="noopener";actions.push(report);
     }
     const profile = Array.from(el("scoring-profile").options || []).find(p => p.value === r.scoring_profile);
     const description = [
@@ -743,6 +771,34 @@ el("score-file").addEventListener("change",()=>safely(async()=>{
     }
   }
 }));
+el("run-validation").addEventListener("click",()=>safely(async()=>{
+  const response = await fetch(endpoint+"/validation");
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "판독 점검을 실행하지 못했습니다.");
+  const list = el("validation-list");
+  list.replaceChildren();
+  const names = {error:"오류", warning:"경고", info:"참고"};
+  for (const issue of data.issues) {
+    const item = document.createElement("li");
+    item.className = "issue-"+issue.level;
+    item.textContent = "["+names[issue.level]+"] "+issue.observation_id+" ("+issue.code+"): "+issue.message;
+    list.append(item);
+  }
+  notice("판독 점검: 오류 "+data.counts.error+"건, 경고 "+data.counts.warning+"건, 참고 "+data.counts.info+"건");
+}));
+el("propose-grades").addEventListener("click",()=>safely(async()=>{
+  const response = await fetch(endpoint+"/grade-proposal");
+  const data = await response.json();
+  if (!response.ok) throw Error(data.error || "등급 제안을 만들지 못했습니다.");
+  if (!data.scored_units.length) throw Error("본 식별자와 구조·운영 점수가 있는 관측이 없습니다.");
+  el("scoring-profile").value = data.scoring_profile;
+  el("scored-units").value = JSON.stringify(data.scored_units.map(({structure_score,operation_score,...row})=>row), null, 2);
+  scoreFileRequest++; readingScores = false;
+  notice("본 "+data.scored_units.length+"개의 등급을 제안했습니다. 검수 후 제출하세요."
+    + (Object.keys(data.series_filled_units||{}).length ? " 연속결함 "+Object.keys(data.series_filled_units).length+"건의 중간 본에 점수를 채웠습니다." : "")
+    + (Object.keys(data.auto_assigned_units||{}).length ? " 위치와 본 길이로 본 번호를 정한 관측 "+Object.keys(data.auto_assigned_units).length+"건이 있습니다(이음부 위 결함은 직접 확인)." : "")
+    + (data.unassigned_scored_observations.length ? " 본 식별자가 없는 점수 관측 "+data.unassigned_scored_observations.length+"건은 제외했습니다." : ""));
+}));
 el("scored-units").addEventListener("input",()=>{
   scoreFileRequest++;
   readingScores = false;
@@ -772,3 +828,47 @@ safely(async()=>{
   updateProject(data);renderEvidence();
 });
 void loadModel();
+
+// 현장 보고서에서 쓰는 이상항목 이름과 사업 코드표를 코드 입력 목록으로 제공한다.
+const FIELD_ITEMS = {
+  "이음부이탈":"관로","이음부단차":"관로","균열원주":"관로","균열길이":"관로","변형":"관로","침하":"관로",
+  "침입수":"관로","파손":"관로","표면손상":"관로","연결관돌출":"관로","토사퇴적":"관로",
+  "조사시작(순주행)":"상태","조사시작(역주행)":"상태","조사시작(맨홀)":"상태","조사완료(맨홀)":"상태",
+  "조사중단":"상태","곡관":"상태","이음부(접합부)존재":"상태"
+};
+function renderCodeOptions() {
+  const list = el("code-options"); if (!list) return;
+  const labels = (typeof state !== "undefined" && state && state.code_labels) || {};
+  const rows = [...Object.entries(labels).map(([code,row]) => [code, "("+row.facility+") "+row.label]),
+                ...Object.entries(FIELD_ITEMS).map(([name,facility]) => [name, "("+facility+")"])];
+  list.replaceChildren(...rows.map(([value,label]) => { const o=document.createElement("option"); o.value=value; o.label=label; return o; }));
+}
+el("code").addEventListener("change", () => {
+  const code = el("code").value.trim();
+  const labels = (typeof state !== "undefined" && state && state.code_labels) || {};
+  const facility = labels[code]?.facility || FIELD_ITEMS[code];
+  if (facility === "상태" && !el("category").value) el("category").value = "status";
+});
+renderCodeOptions();
+
+// Reading shortcuts (field programs are driven from the keyboard while the video plays).
+// Ignored while typing in a field, except Ctrl/Cmd+Enter which saves the observation.
+document.addEventListener("keydown",e=>{
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+  if ((e.ctrlKey||e.metaKey) && e.key==="Enter") {
+    if (el("observation-form").offsetParent!==null) { e.preventDefault(); el("observation-form").requestSubmit(); }
+    return;
+  }
+  if (typing || e.altKey || e.ctrlKey || e.metaKey || !video.src) return;
+  if (e.key===" ") { e.preventDefault(); video.paused ? video.play() : video.pause(); }
+  else if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
+    e.preventDefault();
+    const sign=e.key==="ArrowLeft"?-1:1;
+    if (e.shiftKey) video.currentTime=Math.max(0,Math.min(video.duration||0,video.currentTime+sign*5));
+    else if (!el("prev-frame").disabled) stepFrame(sign);
+    else video.currentTime=Math.max(0,video.currentTime+sign*0.1);
+  }
+  else if (e.key==="c" || e.key==="C") { e.preventDefault(); el("capture").click(); }
+  else if (e.key==="d" || e.key==="D") { e.preventDefault(); el("estimate-distance").click(); }
+  else if (e.key==="/") { e.preventDefault(); el("code").focus(); }
+});
