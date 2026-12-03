@@ -7,12 +7,12 @@ import re
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
-from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run
+from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run, save_run_report
 from .csv_intake import import_csv_packet
 from .exports import export_release, summarize_release
-from .survey_report import render_release
+from .survey_report import render_release, render_section_draft
 from .validator import validate_coding
 from .grading import propose_unit_grades
 from .phases import derive_state
@@ -28,6 +28,7 @@ ACTIONS = {
     "register_run": register_run,
     "save_asset": save_asset,
     "save_run": save_run,
+    "save_run_report": save_run_report,
     "save_mapping": save_mapping,
     "map_source_row": map_source_row,
 }
@@ -143,7 +144,7 @@ class Workbench(BaseHTTPRequestHandler):
             return self._json(self.server.model_jobs.get(parts[2], parts[4]))
         elif path == "/demo-video.webm":
             return self._video()
-        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js",
+        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js", "/static/report.js", "/static/triage.js",
                       "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js"):
             name = {"/": "index.html", "/intake": "intake.html"}.get(path, parts[-1])
             return self._reply(200, (STATIC / name).read_bytes(), mimetypes.guess_type(name)[0]+"; charset=utf-8")
@@ -165,8 +166,12 @@ class Workbench(BaseHTTPRequestHandler):
             if len(parts) == 6 and parts[3] == "assets":
                 if parts[5] == "summary":
                     return self._json(asset_summary(project["state"], parts[4]))
+                inspection = parse_qs(urlsplit(self.path).query).get("inspection", [None])[0]
                 if parts[5] == "coverage":
-                    return self._json(coverage(project["state"], parts[4]))
+                    return self._json(coverage(project["state"], parts[4], inspection))
+                if parts[5] == "survey-report":
+                    html = render_section_draft(project["state"], parts[4], inspection, project.get("revision"))
+                    return self._reply(200, html, "text/html; charset=utf-8")
         return self._json({"error": "경로를 찾을 수 없습니다."}, 404)
 
     def _handle(self):

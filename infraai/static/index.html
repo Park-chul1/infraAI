@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/static/workbench.css">
   <script src="/static/intake.js" defer></script>
   <script src="/static/app.js" defer></script>
+  <script src="/static/triage.js" defer></script>
+  <script src="/static/report.js" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -20,6 +22,7 @@
     <nav class="sidebar" aria-label="프로젝트 메뉴">
       <div class="project-card"><span class="label">현재 프로젝트</span><strong id="project-name">—</strong></div>
       <button type="button" data-page="work" aria-current="page"><span aria-hidden="true">◉</span> 판독 작업대</button>
+      <button type="button" data-page="report"><span aria-hidden="true">▦</span> 보고서 입력</button>
       <button type="button" data-page="assets"><span aria-hidden="true">▤</span> 자료 대장</button>
       <a class="intake-link" id="intake-link" href="/intake">사업·자료 등록</a>
       <button type="button" data-page="release"><span aria-hidden="true">☷</span> 검수·납품</button>
@@ -47,8 +50,9 @@
               <button id="prev-frame" type="button" aria-label="이전 프레임" title="이전 프레임 (←)">‹ 1F</button><button id="next-frame" type="button" aria-label="다음 프레임" title="다음 프레임 (→)">1F ›</button></div>
           </article>
           <section class="panel ledger" aria-label="판독 기록">
-            <div class="tabs" role="group" aria-label="판독 기록 보기"><button data-ledger="observations" aria-pressed="true">관측 기록 <span id="obs-count">0</span></button><button data-ledger="candidates" aria-pressed="false">AI·OCR 후보 <span id="cand-count">0</span></button>
-              <span class="tabs-hint"><kbd>J</kbd>/<kbd>K</kbd> 이동</span></div>
+            <div class="tabs" role="group" aria-label="판독 기록 보기"><button data-ledger="observations" aria-pressed="true">관측 기록 <span id="obs-count">0</span></button><button data-ledger="candidates" aria-pressed="false" title="AI 후보 빠른 판정 (A)">AI 후보 <span id="cand-count">0</span></button><button data-ledger="runs" aria-pressed="false" title="이 사업의 조사영상 목록 (V)">조사영상 <span id="run-count">0</span></button>
+              <span class="tabs-hint"><kbd>L</kbd> 관측 <kbd>A</kbd> 후보 <kbd>V</kbd> 영상 <kbd>J</kbd>/<kbd>K</kbd> 이동</span></div>
+            <div id="triage-bar" class="triage-bar" hidden></div>
             <div class="ledger-content" id="ledger-content"></div>
           </section>
         </div>
@@ -91,8 +95,31 @@
             <span id="model-info" class="muted">모델 연결 중</span>
             <span id="inference-status" role="status" aria-live="polite"></span>
           </section>
-          <p class="muted shortcut-help"><kbd>Space</kbd> 재생 <kbd>←</kbd><kbd>→</kbd> 1F <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 5초 <kbd>C</kbd> 프레임 <kbd>D</kbd> 거리 <kbd>/</kbd> 코드 <kbd>Enter</kbd> 저장 <kbd>Esc</kbd> 영상으로</p>
+          <p class="muted shortcut-help"><kbd>Space</kbd> 재생 <kbd>←</kbd><kbd>→</kbd> 1F <kbd>Shift</kbd>+<kbd>←</kbd><kbd>→</kbd> 5초 <kbd>C</kbd> 프레임 <kbd>D</kbd> 거리 <kbd>/</kbd> 코드 <kbd>Enter</kbd> 저장 <kbd>Esc</kbd> 영상으로 <kbd>PgUp</kbd><kbd>PgDn</kbd> 다른 영상</p>
         </footer>
+      </section>
+      <section id="page-report" hidden aria-labelledby="report-title">
+        <h1 id="report-title" class="visually-hidden">보고서 입력</h1>
+        <div class="cmdbar">
+          <button type="button" id="report-prev" title="이전 구간 (PgUp)">‹ <kbd>PgUp</kbd></button>
+          <label>구간<select id="report-section"></select></label>
+          <button type="button" id="report-next" title="다음 구간 (PgDn)"><kbd>PgDn</kbd> ›</button>
+          <span id="report-position" class="mono"></span>
+          <span id="report-state" class="report-state">저장됨</span>
+          <span class="spacer"></span>
+          <button type="button" id="report-save" class="primary">저장 <kbd>Ctrl+S</kbd></button>
+          <button type="button" id="report-preview" title="이 구간의 보고서 초안을 새 탭에서 엽니다 (Alt+P)">구간 보고서 <kbd>Alt+P</kbd></button>
+        </div>
+        <div id="report-body" class="report-body">
+          <div id="report-top" class="report-row top"></div>
+          <div id="report-pipe" class="report-row"></div>
+          <div class="report-row bottom">
+            <section class="rblock photo-block"><h3>이상정보 사진</h3><div id="report-photo" class="report-photo"></div>
+              <button type="button" id="report-open" title="선택한 관측을 판독 작업대에서 엽니다 (Enter)">판독 작업대에서 열기 <kbd>Enter</kbd></button></section>
+            <section class="rblock items-block"><h3>이상항목 <span id="report-count" class="mono">0</span></h3><div id="report-items" class="report-items"></div></section>
+          </div>
+        </div>
+        <footer class="statusbar"><p class="muted shortcut-help"><kbd>Tab</kbd>/<kbd>Enter</kbd> 다음 칸 <kbd>Shift</kbd>+<kbd>Enter</kbd> 이전 칸 <kbd>↑</kbd><kbd>↓</kbd> 위·아래 칸 <kbd>Esc</kbd> 되돌리기 <kbd>Ctrl+S</kbd> 저장 <kbd>PgUp</kbd><kbd>PgDn</kbd> 구간 이동(자동 저장) · 이상항목 표: <kbd>↑</kbd><kbd>↓</kbd> 사진 <kbd>Enter</kbd> 작업대에서 열기</p></footer>
       </section>
       <section id="page-assets" hidden>
         <div class="heading"><div><span class="label">프로젝트 데이터</span><h1>자료 대장</h1></div></div>
