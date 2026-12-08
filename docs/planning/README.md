@@ -14,6 +14,7 @@
 | 점수·범위 결정과 수기 기준본 | [검산 사례](reference-case.md) · [착수 판단표](scope-decision.md) | 합성 통과와 실사 인수를 분리 |
 | 판독·저장·납품 인수시험 | [편집기 시험](../editor-acceptance.md) · [납품 시험](../piperepair-field-workflow.md) | UI·실제 양식 시험은 참조 알고리즘 단위 시험과 별도 |
 | 공개 하수관로 자료·이용허락·위성 배경지도·GIS 반입 | [공개 자료와 위치 지도](public-sewer-data.md) · [합성 반입 예시](../../examples/public_gis/README.md) | 2026-12-03 조사; 관로 단위 자료는 발주처 제공 필요 |
+| 싱크홀(도로함몰) 위험: 관로 대장 + CCTV 결함 지수, 함몰 이력 학습, 격자 핫스팟 | [싱크홀 위험 예측](sinkhole-risk.md) · [합성 예시](../../examples/sinkhole_risk/README.md) | 2026-12-03 구현; 가중치는 초기값, 실제 함몰 이력으로 검증 필요 |
 | 강점·약점·상용화 허들과 다음 우선순위 | [상용화 준비도 점검](commercial-readiness.md) | 2026-12-02 점검; 실사 검증 전 판단 |
 | 현재 실행되는 프로그램 | [로컬 프로토타입](../local-prototype.md) · [infraai](../../infraai) | JSON 판본을 SQLite에 저장하는 현재 앱; 새 참조 SQL로 교체하지 않음 |
 

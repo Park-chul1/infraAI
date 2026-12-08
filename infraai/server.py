@@ -22,11 +22,13 @@ from .phases import derive_state
 from .pointcloud import import_scan
 from .intake import import_packet, register_run
 from .review import ACTIONS as REVIEW_ACTIONS
+from .risk import ACTIONS as RISK_ACTIONS, grid as risk_grid, risk_report
 from .store import ConflictError
 
 STATIC = Path(__file__).with_name("static")
 ACTIONS = {
     **REVIEW_ACTIONS,
+    **RISK_ACTIONS,
     "import_packet": import_packet,
     "import_csv_packet": import_csv_packet,
     "import_gis_assets": import_gis_assets,
@@ -178,6 +180,12 @@ class Workbench(BaseHTTPRequestHandler):
                     return self._reply(200, render_release(project["state"], parts[4]), "text/html; charset=utf-8")
             if len(parts) == 4 and parts[3] == "map":
                 return self._json(project_map(project["state"]))
+            if len(parts) == 4 and parts[3] in ("sinkhole-risk", "sinkhole-grid"):
+                query = {k: v[-1] for k, v in parse_qs(urlsplit(self.path).query).items()}
+                model, as_of = query.get("model") or None, query.get("as_of") or None
+                if parts[3] == "sinkhole-risk":
+                    return self._json(risk_report(project["state"], as_of, model))
+                return self._json(risk_grid(project["state"], float(query.get("cell_m", 100)), as_of, model))
             if len(parts) == 4 and parts[3] == "validation":
                 return self._json(validate_coding(project["state"]))
             if len(parts) == 4 and parts[3] == "grade-proposal":

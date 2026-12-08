@@ -19,6 +19,7 @@ RunPod에서 학습한 RT-DETRv2의 검토 후보를 보려면 작업대에서 *
 | 일정, 역할, 구현 경계, 착수·종료 조건 | [개발 계획](docs/development-plan.md) |
 | LiDAR 점군·Sonar 단면 자료의 단면 변형·관경감소·퇴적 계산과 CCTV 거리 맞춤 | [점군·소나 처리](docs/pointcloud.md) · [합성 예시](examples/pointcloud/) |
 | 공개 하수관로 자료 출처·이용허락, 위성지도에서 관로 위치 찾기 | [공개 자료와 위치 지도](docs/planning/public-sewer-data.md) · 실행 후 `/map` |
+| 관로별 싱크홀 위험 등급, 격자 핫스팟, 함몰 이력 학습 | [싱크홀 위험 예측](docs/planning/sinkhole-risk.md) · 실행 후 `/map?risk=1` |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
 | 기존 제품 대비 기능 격차와 이번에 메운 기능 | [기능 격차 점검](docs/planning/feature-gap.md) |
 | PipeRepair·해외 제품·국내 공공서식, 89개 원본 열, 기능 요구사항 FR01~08 | [조사와 필드 근거](docs/research-handoff.md) |
