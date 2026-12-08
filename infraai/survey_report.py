@@ -319,7 +319,7 @@ svg.pipe .arrow{font-size:10px;fill:#3b78d8}
 MANHOLE_TITLE = "맨홀 현황 조사 보고서"
 
 
-def _manhole_pages(release, release_id, info, asset, inspection_id, runs):
+def _manhole_pages(release, release_id, info, asset, inspection_id, runs, stamp=None):
     """Vertical manhole survey: same sheet family, depth from the cover instead of travel distance."""
     runs.sort(key=lambda r: r["id"])
     dates = ", ".join(sorted({r["surveyed_on"] for r in runs if r.get("surveyed_on")}))
@@ -361,16 +361,20 @@ def _manhole_pages(release, release_id, info, asset, inspection_id, runs):
         pages.append(
             f'<section class="page"><h1>{MANHOLE_TITLE}</h1>{header}<div class="body">{svg}'
             f'<div class="photos">{cells}</div></div>'
-            f'<div class="foot"><span>{escape(release_id)} · 승인 {escape(str(release.get("approved_by")))} '
-            f'{escape(str(release.get("approved_at")))}</span><span>{escape(asset["id"])} · {number}/{len(chunks)}</span></div>'
+            f'<div class="foot"><span>{stamp or _stamp(release, release_id)}</span><span>{escape(asset["id"])} · {number}/{len(chunks)}</span></div>'
             f'</section>')
     return pages
 
 
-def render_release(state, release_id):
-    """Return the whole report (all pipes and inspections in the release) as HTML bytes."""
-    release = _approved(state, release_id)
+def _stamp(release, release_id):
+    return (f'{escape(release_id)} · 승인 {escape(str(release.get("approved_by")))} '
+            f'{escape(str(release.get("approved_at")))}')
+
+
+def _pages(release, release_id, only=None, stamp=None):
+    """Report pages for every pipe/manhole section, or only those of ``only`` = (asset_id, inspection_id)."""
     info = release.get("project_info") or {}
+    stamp = stamp or _stamp(release, release_id)
     by_section = defaultdict(list)
     for rid, run in sorted(release["runs"].items()):
         by_section[(run["asset_id"], run.get("inspection_id") or rid)].append(run)
@@ -383,10 +387,12 @@ def render_release(state, release_id):
             attached.setdefault((up, inspection_id), (asset_id, inspection_id))
     pages = []
     for (asset_id, inspection_id), runs in sorted(by_section.items()):
+        if only is not None and (asset_id, inspection_id) != only:
+            continue
         asset = {"id": asset_id, **release["assets"].get(asset_id, {})}
         if asset.get("kind") == "manhole":
             if (asset_id, inspection_id) not in attached:
-                pages.extend(_manhole_pages(release, release_id, info, asset, inspection_id, runs))
+                pages.extend(_manhole_pages(release, release_id, info, asset, inspection_id, runs, stamp))
             continue
         runs.sort(key=lambda r: ({"forward": 0, "reverse": 1}.get(r.get("direction"), 2), r["id"]))
         nodes = [asset.get("upstream_node"), asset.get("downstream_node")]
@@ -413,14 +419,48 @@ def render_release(state, release_id):
                 f'<section class="page"><h1>{TITLE}</h1>{header}<div class="body">'
                 f'{_schematic(chunk, cov.get("length_m"), *nodes, height=height)}'
                 f'<div class="photos">{"".join(cells)}</div></div>'
-                f'<div class="foot"><span>{escape(release_id)} · 승인 {escape(str(release.get("approved_by")))} '
-                f'{escape(str(release.get("approved_at")))}</span><span>{escape(asset_id)} · {number}/{len(chunks)}</span></div>'
+                f'<div class="foot"><span>{stamp}</span><span>{escape(asset_id)} · {number}/{len(chunks)}</span></div>'
                 f'</section>')
+    return pages
+
+
+def _document(title, pages):
+    return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
+            f'<title>{TITLE} · {escape(title)}</title><style>{CSS}</style></head><body>'
+            + "".join(pages) + "</body></html>").encode()
+
+
+def render_release(state, release_id):
+    """Return the whole report (all pipes and inspections in the release) as HTML bytes."""
+    release = _approved(state, release_id)
+    pages = _pages(release, release_id)
     if not pages:
         raise ValueError("보고서로 출력할 관로·맨홀 조사가 없습니다.")
-    return ('<!doctype html><html lang="ko"><head><meta charset="utf-8">'
-            f'<title>{TITLE} · {escape(release_id)}</title><style>{CSS}</style></head><body>'
-            + "".join(pages) + "</body></html>").encode()
+    return _document(release_id, pages)
+
+
+def render_section_draft(state, asset_id, inspection_id=None, revision=None):
+    """One 구간(관로·조사 회차)의 보고서 초안 from the current, not yet reviewed state.
+
+    The footer says it is a draft; delivery still goes through an approved release.
+    """
+    from .review import _content
+    if asset_id not in state.get("assets", {}):
+        raise ValueError("등록되지 않은 시설입니다.")
+    inspections = sorted({r.get("inspection_id") or rid for rid, r in state.get("runs", {}).items()
+                          if r.get("asset_id") == asset_id})
+    if inspection_id is None:
+        if not inspections:
+            raise ValueError("이 구간에 등록된 주행이 없습니다.")
+        inspection_id = inspections[-1]
+    if inspection_id not in inspections:
+        raise ValueError("이 구간의 조사 회차가 아닙니다.")
+    release = _content(state)
+    stamp = "초안 · 검수 전" + (f" · r{int(revision)}" if isinstance(revision, int) else "")
+    pages = _pages(release, "초안", only=(asset_id, inspection_id), stamp=stamp)
+    if not pages:
+        raise ValueError("보고서로 출력할 조사가 없습니다.")
+    return _document(f"{asset_id} · {inspection_id} 초안", pages)
 
 
 def to_pdf(html_path, pdf_path, browser=None):
