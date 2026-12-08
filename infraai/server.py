@@ -19,6 +19,7 @@ from .survey_report import render_release
 from .validator import validate_coding
 from .grading import propose_unit_grades
 from .phases import derive_state
+from .pointcloud import import_scan
 from .intake import import_packet, register_run
 from .review import ACTIONS as REVIEW_ACTIONS
 from .store import ConflictError
@@ -34,6 +35,7 @@ ACTIONS = {
     "save_run": save_run,
     "save_mapping": save_mapping,
     "map_source_row": map_source_row,
+    "import_scan": import_scan,
 }
 MAX_REQUEST = 8 * 1024 * 1024
 
