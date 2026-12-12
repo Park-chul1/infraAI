@@ -88,7 +88,9 @@ function setPage(page) {
     b.removeAttribute("aria-current");
     if (b.dataset.page === page) b.setAttribute("aria-current","page");
   }
-  for (const p of ["work", "assets", "release"]) el("page-"+p).hidden = p !== page;
+  if (page !== "report" && !el("page-report").hidden && reportDirty) safely(saveReport);
+  for (const p of ["work", "report", "assets", "release"]) el("page-"+p).hidden = p !== page;
+  if (page === "report") renderReport();
   if (page === "assets") renderAssetHistory();
   else assetHistoryRequest++;
   if (page !== "work") video.pause();
@@ -116,6 +118,7 @@ function updateProject(data) {
   el("project-name").textContent = projectId;
   populateSelectors();
   renderLedger(); renderAssets(); renderReleases(); renderInterval(); renderCodeOptions();
+  if (typeof renderReport === "function") renderReport();
 }
 async function action(name, payload) {
   if (revision == null) throw Error("프로젝트를 먼저 불러오세요.");
@@ -138,7 +141,9 @@ async function action(name, payload) {
   } finally { saving = false; }
 }
 function populateSelectors() {
-  const runs = values(state.runs);
+  const order = {forward:0, reverse:1};
+  const runs = values(state.runs).sort((a,b) => String(a.asset_id).localeCompare(String(b.asset_id)) ||
+    String(a.inspection_id).localeCompare(String(b.inspection_id)) || (order[a.direction] ?? 2)-(order[b.direction] ?? 2) || a.id.localeCompare(b.id));
   runId = options(el("run"), runs.map(r=>[r.id, (r.asset_id || "—")+" · "+named(r.direction)+" · "+r.id]), runId);
   mediaId = options(el("media"), (run()?.media || []).map(m=>[m.id,m.filename+" · "+m.id]),mediaId);
   const key = bindingKey();
@@ -563,7 +568,7 @@ function gridRow(cells, open, current) {
   }
   row.addEventListener("click", event => { if (!event.target.closest("button")) safely(open); });
   row.addEventListener("keydown", event => {
-    if (event.key === "Enter" && event.target === row) { event.preventDefault(); safely(open); }
+    if (event.key === "Enter" && event.target === row && !event.defaultPrevented) { event.preventDefault(); safely(open); }
   });
   return row;
 }
@@ -575,8 +580,10 @@ function ledgerObservations() {
 function renderLedger() {
   const observations=ledgerObservations();
   const candidates=values(state.candidates).filter(c=>c.run_id===runId && c.evidence?.some(e=>e.media_id===mediaId));
-  el("obs-count").textContent=String(observations.length); el("cand-count").textContent=String(candidates.length);
+  el("obs-count").textContent=String(observations.length); el("cand-count").textContent=candidateCountText(candidates);
+  el("run-count").textContent=String(videoEntries().length);
   const list=el("ledger-content"); list.replaceChildren();
+  el("triage-bar").hidden = selectedLedger!=="candidates";
   if(selectedLedger==="observations") {
     if(!observations.length) { list.append(empty("아직 이 주행의 관측 기록이 없습니다.")); return; }
     const rows = observations.map(o => {
@@ -591,25 +598,10 @@ function renderLedger() {
       return row;
     });
     list.append(grid([["시각","c-time"],["거리 m","c-dist"],["코드","c-code"],["등급","c-grade"],["시계","c-clock"],["메모",""]], rows));
+  } else if(selectedLedger==="runs") {
+    renderRunList(list);
   } else {
-    if(!candidates.length) { list.append(empty("이 영상에 저장된 후보가 없습니다. 전체 영상을 보며 수동 관측을 기록할 수 있습니다.")); return; }
-    const rows = candidates.map(c => {
-      const ref = candidateEvidence(c), p = c.proposal || {};
-      const actions = node("td", null, "actions");
-      if(ref) actions.append(button("원본 프레임",()=>{boxedCandidate=c;jump(ref);}));
-      actions.append(button("판단",()=>openCandidate(c)));
-      const code = p.code;
-      const title = c.kind === "ocr" ? "OCR · "+Object.keys(p).join(", ") :
-        code === "REVIEW" ? "검토 영역 · 미분류" : (code || "코드 미상");
-      const row = gridRow([
-        [ref ? time(ref.time_ms) : "—", "mono"], title,
-        [Number.isFinite(p.score) ? p.score.toFixed(3) : "", "num"],
-        named(c.decision || c.status || "pending"), actions
-      ], () => ref ? (boxedCandidate=c, jump(ref)) : openCandidate(c));
-      row.title = candidateDescription(c);
-      return row;
-    });
-    list.append(grid([["시각","c-time"],["후보",""],["점수","c-score"],["상태","c-state"],["","c-act"]], rows));
+    renderCandidateTriage(list, candidates);
   }
 }
 function openCandidate(c) {
@@ -663,6 +655,7 @@ async function decideCandidate() {
     payload.changes={code};
   }
   await action("decide_candidate",payload);el("candidate-dialog").close();notice("후보 판단을 저장했습니다.");
+  advanceTriage(c.id);
 }
 function renderAssets() {
   const table=node("table"), head=node("tr");
@@ -920,6 +913,7 @@ function stepObservation(delta) {
 }
 document.addEventListener("keydown",e=>{
   if (el("page-work").hidden || el("candidate-dialog").open) return;
+  if (e.target.closest?.("#triage-bar input")) return;
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
   if ((e.ctrlKey||e.metaKey) && e.key==="Enter") {
     if (el("observation-form").offsetParent!==null) { e.preventDefault(); el("observation-form").requestSubmit(); }
@@ -929,7 +923,13 @@ document.addEventListener("keydown",e=>{
   if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
   const key=e.key.length===1 ? e.key.toLowerCase() : e.key;
   if (key==="n") { e.preventDefault(); resetEditor(); el("code").focus(); return; }
+  if (selectedLedger==="candidates" && triageKey(e, key)) return;
+  if (selectedLedger==="runs" && (key==="j" || key==="k")) { e.preventDefault(); stepVideo(key==="j" ? 1 : -1); return; }
   if (key==="j" || key==="k") { e.preventDefault(); stepObservation(key==="j" ? 1 : -1); return; }
+  if (key==="a") { e.preventDefault(); setLedger("candidates"); return; }
+  if (key==="v") { e.preventDefault(); setLedger("runs"); el("ledger-content").querySelector("tr.current")?.focus(); return; }
+  if (key==="l") { e.preventDefault(); setLedger("observations"); return; }
+  if (e.key==="PageDown" || e.key==="PageUp") { e.preventDefault(); stepVideo(e.key==="PageDown" ? 1 : -1); return; }
   if (key==="m") { e.preventDefault(); const more=document.querySelector(".entry-more"); more.open=!more.open; if (more.open) el("group").focus(); return; }
   if (key==="/") { e.preventDefault(); el("code").focus(); return; }
   if (!video.src) return;

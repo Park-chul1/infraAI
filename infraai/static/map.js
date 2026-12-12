@@ -10,6 +10,8 @@
   let providers = {}, base = "osm", minZoom = 0, maxZoom = 19;
   let data = { features: [], skipped: [], credits: {} }, revision = null;
   let selected = null;
+  let risk = null, riskGrid = null;   // sinkhole layer, loaded on demand
+  const GRADE_FILL = { 1: "#2f9e6e", 2: "#a6c94a", 3: "#f2c230", 4: "#f07c22", 5: "#d62828" };
   const failedTiles = new Set();   // do not hammer the upstream with tiles that already failed
 
   const svgNS = "http://www.w3.org/2000/svg";
@@ -74,11 +76,18 @@
     const pipes = data.features.filter(f => f.geometry.type === "LineString");
     const holes = data.features.filter(f => f.geometry.type === "Point");
     const ends = new Set(selected ? [selected.properties.upstream_node, selected.properties.downstream_node] : []);
+    if (risk && riskGrid) for (const c of riskGrid.features) {
+      if (c.properties.grade == null) continue;
+      const pts = c.geometry.coordinates[0].map(screen);
+      svg("path", { d: "M" + pts.map(p => p.map(v => v.toFixed(1)).join(",")).join("L") + "Z",
+        class: "cell" + (c.properties.hotspot ? " hot" : ""), fill: GRADE_FILL[c.properties.grade], "fill-opacity": 0.28 }, layer);
+    }
     for (const f of pipes) {
       const pts = f.geometry.coordinates.map(screen);
       const d = "M" + pts.map(p => p.map(v => v.toFixed(1)).join(",")).join("L");
       svg("path", { d, class: "pipe-halo" }, layer);
-      const line = svg("path", { d, class: "pipe" + (f === selected ? " selected" : "") }, layer);
+      const graded = risk ? " r" + (risk[f.properties.asset_id]?.grade || 0) : "";
+      const line = svg("path", { d, class: "pipe" + graded + (f === selected ? " selected" : "") }, layer);
       const hit = svg("path", { d, class: "hit" }, layer);
       for (const n of [line, hit]) n.addEventListener("click", e => { e.stopPropagation(); select(f, false); });
       if (view.z >= 15 && f.properties.upstream_node) {
@@ -95,6 +104,10 @@
         const m = pts[Math.floor(pts.length / 2)];
         svg("text", { x: m[0] + 6, y: m[1] - 6 }, layer).textContent = f.properties.asset_id;
       }
+    }
+    if (risk) for (const e of riskEvents) {
+      const [x, y] = screen([e.lon, e.lat]);
+      svg("path", { d: `M${x},${y - 7}L${x + 6},${y + 5}L${x - 6},${y + 5}Z`, class: "event" }, layer);
     }
     for (const f of holes) {
       const [x, y] = screen(f.geometry.coordinates);
@@ -167,6 +180,22 @@
       ["종점 좌표", fmt(down ? down.geometry.coordinates : coords[coords.length - 1])],
       ["자료 출처", credit(p)],
     ]));
+    const r = risk?.[p.asset_id];
+    if (r) {
+      const h4 = document.createElement("h3"); h4.textContent = "싱크홀 위험";
+      const facts = r.facts;
+      const info = dl([
+        ["등급", r.grade ? `${r.grade} · ${r.grade_name} (점수 ${r.score})` : "자료 부족으로 계산 안 함"],
+        ["반영된 요인", `${Math.round(r.coverage * 100)}%`],
+        ["최근 조사", facts.inspection_id ? `${facts.surveyed_on || "조사일 없음"} · 관측 ${facts.cctv?.observations ?? 0}건` : "조사 없음"],
+        ["토사 유실 경로", facts.cctv?.soil_path_defects?.join(", ") || null],
+        ["주변 함몰 이력", r.events_nearby?.length ? r.events_nearby.map(e => `${e.event_id}(${e.distance_m} m)`).join(", ") : null],
+      ]);
+      const drivers = document.createElement("ul"); drivers.className = "drivers";
+      for (const d of r.drivers) { const li = document.createElement("li"); li.textContent = `${d.label} +${d.contribution}`; drivers.append(li); }
+      box.append(h4, info, drivers);
+      if (r.warning) { const w = document.createElement("p"); w.className = "warn"; w.textContent = r.warning; box.append(w); }
+    }
     if (p.node_source === "snapped_digitized_order") {
       const w = document.createElement("p"); w.className = "warn";
       w.textContent = "시점·종점은 선형 끝에 놓인 맨홀로 자동 연결했고, 방향은 도면 작성 순서입니다. 현장에서 유하 방향을 확인하세요.";
@@ -199,6 +228,24 @@
     const pipes = data.features.filter(f => f.geometry.type === "LineString").length;
     el("status").textContent = `관로 ${pipes}개 · 맨홀 ${data.features.length - pipes}개 표시` + (data.skipped.length ? ` · 위치 미확정 ${data.skipped.length}건` : "");
     if (refit) fit(data.features); else render();
+    if (el("risk-toggle").checked) await loadRisk();
+  }
+
+  let riskEvents = [];
+  async function loadRisk() {
+    if (!el("risk-toggle").checked) { risk = riskGrid = null; el("risk-legend").hidden = el("risk-note").hidden = true; return render(); }
+    const cell = Number(el("risk-cell").value);
+    const [report, cells] = await Promise.all([request(endpoint + "/sinkhole-risk"),
+      cell ? request(endpoint + "/sinkhole-grid?cell_m=" + cell) : Promise.resolve({ features: [] })]);
+    risk = Object.fromEntries(report.pipes.map(r => [r.asset_id, r]));
+    riskGrid = cells;
+    const project = await request(endpoint);
+    riskEvents = Object.values(project.state.subsidence_events || {});
+    const hot = cells.features.filter(c => c.properties.hotspot).length;
+    el("risk-legend").hidden = el("risk-note").hidden = false;
+    el("risk-note").textContent = `${report.notice} 조사 안 된 관로 ${report.uninspected}개, 함몰 이력 ${riskEvents.length}건` +
+      (hot ? `, 핫스팟 격자 ${hot}개(점선)` : "") + ".";
+    render();
   }
 
   async function init() {
@@ -223,6 +270,7 @@
       const p = document.createElement("p"); p.className = "muted"; p.textContent = `${catalog.licenses[s.license]} — ${s.access}. ${s.note}`;
       a.append(t, p); return a;
     }));
+    el("risk-toggle").checked = new URLSearchParams(location.search).get("risk") === "1";
     await loadData(true);
   }
 
@@ -250,6 +298,9 @@
   el("fit").addEventListener("click", () => fit(data.features));
   el("basemap").addEventListener("change", e => { base = e.target.value; render(); });
   el("hybrid").addEventListener("change", render);
+  const riskError = error => { el("status").className = "error"; el("status").textContent = error.message; };
+  el("risk-toggle").addEventListener("change", () => loadRisk().catch(riskError));
+  el("risk-cell").addEventListener("change", () => loadRisk().catch(riskError));
   el("search").addEventListener("change", e => {
     const f = byId(e.target.value.trim());
     if (!f) { el("status").textContent = "지도에 표시된 시설 중 해당 번호가 없습니다."; return; }

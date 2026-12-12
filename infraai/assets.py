@@ -62,6 +62,8 @@ def save_asset(state, payload):
         value = row.get(name)
         if value is not None and _number(value, name) <= 0:
             raise ValueError(f"{name} must be positive when known")
+    if row.get("slope_pct") is not None:
+        _number(row["slope_pct"], "slope_pct")
     for name in ("structure_grade", "operation_grade"):
         value = row.get(name)
         if value is not None and (type(value) is not int or not 1 <= value <= 5):
@@ -77,6 +79,45 @@ def save_asset(state, payload):
     if previous != row:
         assets[asset_id] = row
         state.setdefault("asset_history", {}).setdefault(asset_id, []).append(copy.deepcopy(row))
+    return row
+
+
+RUN_REPORT_FIELDS = ("report_id", "surveyor", "purpose", "contractor", "surveyed_on",
+                     "stop_reason", "incomplete_note")
+
+
+def save_run_report(state, payload):
+    """Edit a run's report header text (보고서번호·조사자·미주행 사유 등).
+
+    Camera data (media, distances, origin, direction) stays immutable; only these
+    descriptive fields change. Blank or null clears a field. Each edit is kept in run_history.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError("보고서 정보는 JSON 객체여야 합니다.")
+    run_id = _key(payload.get("id"), "id")
+    run = state.get("runs", {}).get(run_id)
+    if run is None:
+        raise ValueError("등록되지 않은 주행입니다.")
+    unknown = set(payload) - set(RUN_REPORT_FIELDS) - {"id", "actor"}
+    if unknown:
+        raise ValueError("수정할 수 없는 주행 항목: " + ", ".join(sorted(unknown)))
+    row = copy.deepcopy(run)
+    for name in RUN_REPORT_FIELDS:
+        if name not in payload:
+            continue
+        value = payload[name]
+        if value is not None and not isinstance(value, str):
+            raise ValueError(f"{name} 값은 문자열이어야 합니다.")
+        value = value.strip() if isinstance(value, str) else None
+        if value:
+            row[name] = value
+        else:
+            row.pop(name, None)
+    _date(row.get("surveyed_on"), "surveyed_on")
+    if row != run:
+        state["runs"][run_id] = row
+        state.setdefault("run_history", {}).setdefault(run_id, []).append(
+            {"actor": payload.get("actor"), "fields": {k: row.get(k) for k in RUN_REPORT_FIELDS if k in payload}})
     return row
 
 

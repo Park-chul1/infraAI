@@ -12,30 +12,35 @@ import hmac
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .basemap import TileProxy
-from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run
+from .assets import asset_summary, coverage, map_source_row, save_asset, save_mapping, save_run, save_run_report
 from .csv_intake import import_csv_packet
 from .geo import release_geojson
 from .public_data import CATALOG, LICENSES, import_gis_assets
 from .exports import export_release, summarize_release
-from .survey_report import render_release
+from .survey_report import render_release, render_section_draft
 from .validator import validate_coding
 from .grading import propose_unit_grades
 from .phases import derive_state
+from .pointcloud import import_scan
 from .intake import import_packet, register_run
 from .review import ACTIONS as REVIEW_ACTIONS
+from .risk import ACTIONS as RISK_ACTIONS, grid as risk_grid, risk_report
 from .store import ConflictError
 
 STATIC = Path(__file__).with_name("static")
 ACTIONS = {
     **REVIEW_ACTIONS,
+    **RISK_ACTIONS,
     "import_packet": import_packet,
     "import_csv_packet": import_csv_packet,
     "import_gis_assets": import_gis_assets,
     "register_run": register_run,
     "save_asset": save_asset,
     "save_run": save_run,
+    "save_run_report": save_run_report,
     "save_mapping": save_mapping,
     "map_source_row": map_source_row,
+    "import_scan": import_scan,
 }
 MAX_REQUEST = 8 * 1024 * 1024
 
@@ -202,7 +207,7 @@ class Workbench(BaseHTTPRequestHandler):
             return self._reply(200, data, content_type, cache="private, max-age=86400")
         elif path == "/demo-video.webm":
             return self._video()
-        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js",
+        elif path in ("/", "/intake", "/static/index.html", "/static/style.css", "/static/workbench.css", "/static/app.js", "/static/report.js", "/static/triage.js",
                       "/static/intake.html", "/static/intake.js", "/static/intake.css", "/static/mapping.js",
                       "/map", "/static/map.html", "/static/map.js", "/static/map.css"):
             name = {"/": "index.html", "/intake": "intake.html", "/map": "map.html"}.get(path, parts[-1])
@@ -220,6 +225,12 @@ class Workbench(BaseHTTPRequestHandler):
                     return self._reply(200, render_release(project["state"], parts[4]), "text/html; charset=utf-8")
             if len(parts) == 4 and parts[3] == "map":
                 return self._json(project_map(project["state"]))
+            if len(parts) == 4 and parts[3] in ("sinkhole-risk", "sinkhole-grid"):
+                query = {k: v[-1] for k, v in parse_qs(urlsplit(self.path).query).items()}
+                model, as_of = query.get("model") or None, query.get("as_of") or None
+                if parts[3] == "sinkhole-risk":
+                    return self._json(risk_report(project["state"], as_of, model))
+                return self._json(risk_grid(project["state"], float(query.get("cell_m", 100)), as_of, model))
             if len(parts) == 4 and parts[3] == "validation":
                 return self._json(validate_coding(project["state"]))
             if len(parts) == 4 and parts[3] == "grade-proposal":
@@ -227,8 +238,12 @@ class Workbench(BaseHTTPRequestHandler):
             if len(parts) == 6 and parts[3] == "assets":
                 if parts[5] == "summary":
                     return self._json(asset_summary(project["state"], parts[4]))
+                inspection = parse_qs(urlsplit(self.path).query).get("inspection", [None])[0]
                 if parts[5] == "coverage":
-                    return self._json(coverage(project["state"], parts[4]))
+                    return self._json(coverage(project["state"], parts[4], inspection))
+                if parts[5] == "survey-report":
+                    html = render_section_draft(project["state"], parts[4], inspection, project.get("revision"))
+                    return self._reply(200, html, "text/html; charset=utf-8")
         return self._json({"error": "경로를 찾을 수 없습니다."}, 404)
 
     def _handle(self):

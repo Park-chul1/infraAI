@@ -17,7 +17,9 @@ RunPod에서 학습한 RT-DETRv2의 검토 후보를 보려면 작업대에서 *
 | 협력업체 자료를 받으면 확인할 항목 | [자료 인수표](docs/planning/source-register.md) · [필드 사전](docs/planning/field-dictionary.csv) · [매핑 초안](docs/planning/client-mapping.csv) · [구현 착수 판단표](docs/planning/scope-decision.md) |
 | 공개 자료로 바로 검산하는 항목 | [정부 판본별 기준](docs/planning/public-reference-profile.md) · [국내 발주 5건](docs/planning/public-evidence.md) · [지방정부 조사 DB 실측](docs/planning/public-inspection-dataset.md) · [점수 검산](docs/planning/reference-case.md) |
 | 일정, 역할, 구현 경계, 착수·종료 조건 | [개발 계획](docs/development-plan.md) |
+| LiDAR 점군·Sonar 단면 자료의 단면 변형·관경감소·퇴적 계산과 CCTV 거리 맞춤 | [점군·소나 처리](docs/pointcloud.md) · [합성 예시](examples/pointcloud/) |
 | 공개 하수관로 자료 출처·이용허락, 위성지도에서 관로 위치 찾기 | [공개 자료와 위치 지도](docs/planning/public-sewer-data.md) · 실행 후 `/map` |
+| 관로별 싱크홀 위험 등급, 격자 핫스팟, 함몰 이력 학습 | [싱크홀 위험 예측](docs/planning/sinkhole-risk.md) · 실행 후 `/map?risk=1` |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
 | 판독 PC를 사내 서버로 쓰기 (PostgreSQL, 팀 토큰, 이관·백업) | [사내 서버 운영](docs/server-setup.md) |
 | 기존 제품 대비 기능 격차와 이번에 메운 기능 | [기능 격차 점검](docs/planning/feature-gap.md) |
