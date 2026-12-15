@@ -1,0 +1,4 @@
+# PostgreSQL backend for office-server use (python3 -m infraai --db postgresql://...).
+# Install into the same Python that runs the workbench; with a model configured that is
+# the model runtime (.venv-model/bin/python), because infraai re-executes itself there.
+psycopg[binary]==3.3.9

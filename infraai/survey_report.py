@@ -488,17 +488,19 @@ def to_pdf(html_path, pdf_path, browser=None):
 
 def main(argv=None):
     import argparse
+    import os
     from pathlib import Path
-    from .store import Store
 
     parser = argparse.ArgumentParser(description="승인 판본으로 하수관로 현황 조사 보고서를 출력합니다.")
     parser.add_argument("project")
     parser.add_argument("release")
-    parser.add_argument("--db", default=str(Path.home() / ".local/share/infraai/review.sqlite3"))
+    parser.add_argument("--db", default=os.environ.get("INFRAAI_DATABASE_URL")
+                        or str(Path.home() / ".local/share/infraai/review.sqlite3"))
     parser.add_argument("--out", default="survey-report.html")
     parser.add_argument("--pdf", help="PDF 경로. 로컬 Chrome/Edge로 인쇄합니다.")
     args = parser.parse_args(argv)
-    store = Store(args.db)
+    from .pgstore import open_store
+    store = open_store(args.db)
     try:
         html = render_release(store.get(args.project)["state"], args.release)
     finally:

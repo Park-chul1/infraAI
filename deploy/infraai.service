@@ -1,0 +1,18 @@
+# systemd user service: run the workbench at login and restart it if it stops.
+#   mkdir -p ~/.config/systemd/user && cp deploy/infraai.service ~/.config/systemd/user/
+#   (edit WorkingDirectory if the checkout lives elsewhere)
+#   systemctl --user daemon-reload && systemctl --user enable --now infraai
+#   loginctl enable-linger $USER     # keep running after logout
+[Unit]
+Description=infraAI CCTV review workbench (office server)
+After=network-online.target docker.service
+
+[Service]
+WorkingDirectory=%h/sewer_survey_project/InfraAI
+EnvironmentFile=%h/sewer_survey_project/InfraAI/deploy/.env
+ExecStart=/usr/bin/python3 -m infraai --host 0.0.0.0 --port 8765
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

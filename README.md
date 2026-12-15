@@ -21,6 +21,7 @@ RunPod에서 학습한 RT-DETRv2의 검토 후보를 보려면 작업대에서 *
 | 공개 하수관로 자료 출처·이용허락, 위성지도에서 관로 위치 찾기 | [공개 자료와 위치 지도](docs/planning/public-sewer-data.md) · 실행 후 `/map` |
 | 관로별 싱크홀 위험 등급, 격자 핫스팟, 함몰 이력 학습 | [싱크홀 위험 예측](docs/planning/sinkhole-risk.md) · 실행 후 `/map?risk=1` |
 | 고객 DB 인수, 자산·조사·증거 관계, 격리·복구·반환 | [DB 운영계획](docs/planning/database-operations.md) |
+| 판독 PC를 사내 서버로 쓰기 (PostgreSQL, 팀 토큰, 이관·백업) | [사내 서버 운영](docs/server-setup.md) |
 | 기존 제품 대비 기능 격차와 이번에 메운 기능 | [기능 격차 점검](docs/planning/feature-gap.md) |
 | PipeRepair·해외 제품·국내 공공서식, 89개 원본 열, 기능 요구사항 FR01~08 | [조사와 필드 근거](docs/research-handoff.md) |
 | 실제 프로그램에서 빠졌던 납품 항목과 인수시험 | [카페 8건·영상 3편과 출력 시험](docs/piperepair-field-workflow.md) · [편집기 저장·오류 복구 시험](docs/editor-acceptance.md) |
