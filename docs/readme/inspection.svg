@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1280 320" width="1280" height="320" role="img" aria-labelledby="title desc">
+  <title id="title">infraAI · Sewer CCTV inspection</title>
+  <desc id="desc">합성 관로 0007의 거리 도식. 상류에서 42 m 떨어진 단면을 강조했다. 관로의 전체 길이는 100 m다.</desc>
+  <defs>
+    <linearGradient id="back" x2="1" y2=".22">
+      <stop stop-color="#071823"/><stop offset="1" stop-color="#0a303b"/>
+    </linearGradient>
+    <radialGradient id="light">
+      <stop stop-color="#107b76" stop-opacity=".44"/><stop offset="1" stop-color="#127879" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M0 32V0H32" fill="none" stroke="#92e7e1" stroke-width="1" opacity=".13"/>
+      <circle r="1.8" fill="#89d9d3" opacity=".35"/>
+    </pattern>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#83ffed" stop-opacity=".36"/>
+      <stop offset=".17" stop-color="#2edcca" stop-opacity=".18"/>
+      <stop offset=".53" stop-color="#164557" stop-opacity=".15"/>
+      <stop offset=".88" stop-color="#06404f" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#66fbea" stop-opacity=".28"/>
+    </linearGradient>
+    <radialGradient id="bore" cx=".68" cy=".5" r=".75">
+      <stop stop-color="#03111f"/><stop offset=".48" stop-color="#06202c"/>
+      <stop offset="1" stop-color="#177b77"/>
+    </radialGradient>
+    <g id="segment" fill="none">
+      <ellipse rx="46" ry="80" stroke-width="1.5" stroke="#74e2d8" opacity=".72"/>
+      <path d="M28-80a46 80 0 0 1 0 160 M56-80a46 80 0 0 1 0 160 M84-80a46 80 0 0 1 0 160" stroke="#8bffef" opacity=".36"/>
+      <path d="M28-80a46 80 0 0 0 0 160 M56-80a46 80 0 0 0 0 160 M84-80a46 80 0 0 0 0 160" stroke="#72e0d9" stroke-dasharray="2 5" opacity=".23"/>
+    </g>
+    <g id="ticks" stroke="#9edbd4">
+      <path d="M0 0v-8 M11.2 0v-4 M22.4 0v-4 M33.6 0v-4 M44.8 0v-4"/>
+    </g>
+  </defs>
+  <rect width="1280" height="320" rx="18" fill="url(#back)"/>
+  <rect width="1280" height="320" rx="18" fill="url(#grid)"/>
+  <ellipse cx="841" cy="154" rx="495" ry="264" fill="url(#light)"/>
+  <g transform="translate(74 80) scale(1.07)" fill="#f4fffe">
+    <circle cx="11" cy="12" r="11" fill="#55e7cd"/>
+    <path d="M1 33h20v71H1z M35 33h19v10C66 25 100 25 100 59v45H80V64C80 44 55 45 55 65v39H35z
+      M118 104V49h-10V33h10v-5q0-28 29-28h10v17h-7q-12 0-12 12v4h18v16h-18v55z
+      M166 33h19v13q6-15 25-14v20q-24-2-24 20v32h-20z"/>
+    <path fill-rule="evenodd" d="M284 33v71h-19v-8c-16 20-52 10-52-27s36-47 52-28v-8zm-19 36c0-27-32-27-32 0s32 26 32 0z"/>
+    <path fill="#55e7cd" fill-rule="evenodd" d="M293 104l36-99h25l36 99h-23l-7-21h-38l-7 21zm35-39h26l-13-39z M400 5h22v99h-22z"/>
+  </g>
+  <text x="78" y="238" fill="#c6e7e7" font-family="Arial,Helvetica,sans-serif" font-size="22" font-weight="600" letter-spacing="3.2">SEWER CCTV INSPECTION</text>
+  <!-- Each horizontal division is 10 m. The highlighted slice is at 0.42 of the axis. -->
+  <g transform="translate(613 167) skewY(-6)">
+    <path d="M0-80H560a46 80 0 0 1 0 160H0Z" fill="url(#wall)" stroke="#78e6d6" stroke-width="1.7"/>
+    <ellipse cx="560" rx="46" ry="80" fill="#092a36" fill-opacity=".3" stroke="#77decf" stroke-width="1.6"/>
+    <g stroke="#78e6d6" fill="none" opacity=".43">
+      <path d="M18-74H578M29-62H589M38-45H598M44-24H604M46 0H606M44 24H604M38 45H598M29 62H589M18 74H578"/>
+      <path d="M-43 0H518M-38-45H522M-38 45H522" opacity=".6" stroke-dasharray="3 6"/>
+    </g>
+    <use xlink:href="#segment"/><use xlink:href="#segment" x="112"/>
+    <use xlink:href="#segment" x="224"/><use xlink:href="#segment" x="336"/>
+    <use xlink:href="#segment" x="448"/>
+    <ellipse rx="46" ry="80" fill="#1b746f" stroke="#97fcdf" stroke-width="2.5"/>
+    <ellipse rx="40" ry="72" fill="url(#bore)" stroke="#5fd2bf" stroke-width="1.5"/>
+    <g stroke="#53d6bf" fill="none" opacity=".46">
+      <path d="M-18-64a40 72 0 0 0 0 128M-6-47a29 52 0 0 0 0 94M9-31a21 37 0 0 0 0 62"/>
+    </g>
+    <path d="M-77 0H645" stroke="#c1f2ee" stroke-width="1" stroke-dasharray="11 6 2 6" opacity=".76"/>
+    <g transform="translate(235.2)" stroke="#ffcc76">
+      <ellipse rx="46" ry="80" fill="none" stroke-width="14" opacity=".13"/>
+      <ellipse rx="46" ry="80" fill="#ffbf51" fill-opacity=".12" stroke-width="3.5"/>
+      <ellipse rx="40" ry="72" fill="none" stroke-dasharray="3 5"/>
+      <circle r="11" fill="#ffb640" stroke="none" opacity=".25"/>
+      <circle r="5" fill="#ffd084"/>
+    </g>
+  </g>
+  <g fill="#bce4e2" font-family="ui-monospace,Consolas,monospace" font-size="19">
+    <g transform="translate(613 272)" stroke="#9edbd4" opacity=".8">
+      <path d="M0-15V0H560v-71" fill="none" stroke-width="1.4"/>
+      <use xlink:href="#ticks"/><use xlink:href="#ticks" x="56"/><use xlink:href="#ticks" x="112"/>
+      <use xlink:href="#ticks" x="168"/><use xlink:href="#ticks" x="224"/><use xlink:href="#ticks" x="280"/>
+      <use xlink:href="#ticks" x="336"/><use xlink:href="#ticks" x="392"/><use xlink:href="#ticks" x="448"/><use xlink:href="#ticks" x="504"/>
+    </g>
+    <path d="M848.2 144V272" stroke="#ffce79" stroke-width="1.8" stroke-dasharray="5 4"/>
+    <circle cx="848.2" cy="272" r="5.5" fill="#ffce79"/>
+    <text x="613" y="300" text-anchor="middle">0 m</text>
+    <text x="848.2" y="301" fill="#ffd084" font-size="23" font-weight="bold" text-anchor="middle">42 m</text>
+    <text x="1173" y="300" text-anchor="middle">100 m</text>
+  </g>
+</svg>
